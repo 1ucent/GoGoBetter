@@ -201,8 +201,9 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
 }
 
 // The central manager is created with `queue: .main`, so every delegate callback
-// already runs on the main actor.
-extension BluetoothScooterLink: CBCentralManagerDelegate, CBPeripheralDelegate {
+// already runs on the main actor. `@preconcurrency` defers the isolation check to
+// runtime, which keeps the Swift 6 language mode happy without extra hops.
+extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preconcurrency CBPeripheralDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
         case .poweredOn:

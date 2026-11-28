@@ -32,30 +32,41 @@ struct GlassSurface: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content.glassEffect(glass, in: shape)
         } else {
-            content
-                .background {
-                    ZStack {
-                        shape.fill(.ultraThinMaterial)
-                        shape.fill(Tokens.Colors.surface)
-                        if let tint { shape.fill(tint) }
-                    }
-                }
-                .overlay {
-                    shape.strokeBorder(Tokens.Colors.stroke.opacity(strokeOpacity), lineWidth: 1)
-                }
-                .clipShape(shape)
-                .shadow(color: Tokens.Colors.shadow, radius: 10, y: 4)
+            fallback(content)
         }
+        #else
+        fallback(content)
+        #endif
     }
 
+    /// Material approximation used below iOS 26 or when building with an older SDK.
+    private func fallback(_ content: Content) -> some View {
+        content
+            .background {
+                ZStack {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(Tokens.Colors.surface)
+                    if let tint { shape.fill(tint) }
+                }
+            }
+            .overlay {
+                shape.strokeBorder(Tokens.Colors.stroke.opacity(strokeOpacity), lineWidth: 1)
+            }
+            .clipShape(shape)
+            .shadow(color: Tokens.Colors.shadow, radius: 10, y: 4)
+    }
+
+    #if compiler(>=6.2)
     @available(iOS 26.0, *)
     private var glass: Glass {
         let base = Glass.regular.tint(tint)
         return interactive ? base.interactive() : base
     }
+    #endif
 }
 
 extension View {
