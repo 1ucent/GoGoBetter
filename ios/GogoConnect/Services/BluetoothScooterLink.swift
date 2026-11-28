@@ -45,6 +45,9 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     private var discoveredServiceUUIDs: [String] = []
     private var anyNotifyCharacteristic: CBCharacteristic?
     private var anyWriteCharacteristic: CBCharacteristic?
+    private var preferredNotifies: [CBCharacteristic] = []
+    private var pendingNotifyCount = 0
+    private var notifySuccessCount = 0
     private var session: ScooterSession?
 
     private var powerContinuation: CheckedContinuation<Void, Error>?
@@ -177,12 +180,9 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
         guard let central else {
             throw ScooterError.bluetoothUnavailable("no central manager")
         }
-        // Use the known peripheral only when we already have its MAC (v1 framing
-        // needs it); otherwise scan so we can read the MAC from the advertisement.
-        if let targetIdentifier, mac != nil,
-           let known = central.retrievePeripherals(withIdentifiers: [targetIdentifier]).first {
-            return known
-        }
+        // Always scan so we can read the MAC from the advertisement — the stored
+        // MAC may be stale, and the advertised one is authoritative. `didDiscover`
+        // matches by identifier or name.
 
         onState?(.scanning)
         central.scanForPeripherals(
@@ -216,6 +216,9 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
         discoveredServiceUUIDs = []
         anyNotifyCharacteristic = nil
         anyWriteCharacteristic = nil
+        preferredNotifies = []
+        pendingNotifyCount = 0
+        notifySuccessCount = 0
         notifyCharacteristic = nil
         writeCharacteristic = nil
 
@@ -405,8 +408,18 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
 
         if error == nil, let characteristics = service.characteristics {
             let preferred = explicitServiceUUID.map { $0 == service.uuid } ?? (service.uuid == Self.serviceUUID)
-            let notify = characteristics.first(where: { matchesNotify($0) })
-            let writable = characteristics.first(where: { matchesWrite($0) })
+
+            // In the vendor service use the documented FFF1 notify / FFF2 write.
+            let docNotify = (preferred && explicitNotifyUUID == nil)
+                ? characteristics.first { $0.uuid == Self.notifyUUID } : nil
+            let docWrite = (preferred && explicitWriteUUID == nil)
+                ? characteristics.first { $0.uuid == Self.writeUUID } : nil
+            let notify = docNotify ?? characteristics.first(where: { matchesNotify($0) })
+            let writable = docWrite ?? characteristics.first(where: { matchesWrite($0) })
+
+            if preferred {
+                preferredNotifies = characteristics.filter { Self.isNotifiable($0) }
+            }
 
             if anyNotifyCharacteristic == nil { anyNotifyCharacteristic = notify }
             if anyWriteCharacteristic == nil { anyWriteCharacteristic = writable }
@@ -430,7 +443,7 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         if notifyCharacteristic == nil { notifyCharacteristic = anyNotifyCharacteristic }
         if writeCharacteristic == nil { writeCharacteristic = anyWriteCharacteristic }
 
-        guard let notify = notifyCharacteristic, writeCharacteristic != nil else {
+        guard let primaryNotify = notifyCharacteristic, writeCharacteristic != nil else {
             let uuids = discoveredServiceUUIDs.isEmpty ? "none" : discoveredServiceUUIDs.joined(separator: ", ")
             continuation.resume(throwing: ScooterError.protocolViolation(
                 "no notify/write characteristic found (services: \(uuids))"
@@ -438,9 +451,20 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
             return
         }
 
-        // Wait for notifications to be live before the handshake starts.
+        // Subscribe to every notifiable characteristic of the vendor service so
+        // replies are received whichever channel the scooter answers on (FFF1/FFF3).
+        var notifies = preferredNotifies
+        if !notifies.contains(where: { $0.uuid == primaryNotify.uuid }) {
+            notifies.insert(primaryNotify, at: 0)
+        }
+        if notifies.isEmpty { notifies = [primaryNotify] }
+
+        pendingNotifyCount = notifies.count
+        notifySuccessCount = 0
         notifyContinuation = continuation
-        peripheral.setNotifyValue(true, for: notify)
+        for characteristic in notifies {
+            peripheral.setNotifyValue(true, for: characteristic)
+        }
     }
 
     private static func isNotifiable(_ characteristic: CBCharacteristic) -> Bool {
@@ -468,12 +492,16 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         didUpdateNotificationStateFor characteristic: CBCharacteristic,
         error: Error?
     ) {
-        guard let continuation = notifyContinuation else { return }
+        guard notifyContinuation != nil else { return }
+        pendingNotifyCount -= 1
+        if error == nil { notifySuccessCount += 1 }
+        guard pendingNotifyCount <= 0 else { return }
+        let continuation = notifyContinuation
         notifyContinuation = nil
-        if let error {
-            continuation.resume(throwing: error)
+        if notifySuccessCount > 0 {
+            continuation?.resume()
         } else {
-            continuation.resume()
+            continuation?.resume(throwing: error ?? ScooterError.notConnected)
         }
     }
 

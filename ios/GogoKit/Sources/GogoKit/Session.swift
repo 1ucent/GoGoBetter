@@ -149,9 +149,9 @@ public final class ScooterSession {
             }
         }
 
-        if !versionAnswered, mac == nil {
-            // Silence on v0 and no MAC to try v1 framing — this scooter needs it.
-            throw ScooterError.missingMAC
+        if !versionAnswered {
+            if mac == nil { throw ScooterError.missingMAC }
+            throw ScooterError.protocolViolation("the scooter did not answer the version check (v0 or v1)")
         }
 
         var round = 1
