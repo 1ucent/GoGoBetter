@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build unsigned IPA and publish it
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build Release (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project GogoConnect.xcodeproj \
+            -scheme GogoConnect \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build -quiet
+
+      - name: Package IPA
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/GoGoBetter.app"
+          test -d "$APP"
+
+          echo "Bundle identifier: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          echo "Version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist") ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"))"
+
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry "GoGoBetter-unsigned.ipa" Payload
+          zip -qry "GoGoBetter-app.zip" "Payload/GoGoBetter.app"
+          shasum -a 256 "GoGoBetter-unsigned.ipa" > "GoGoBetter-unsigned.ipa.sha256"
+          rm -rf Payload
+          ls -lh
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: GoGoBetter-unsigned-ipa
+          path: |
+            ios/out/GoGoBetter-unsigned.ipa
+            ios/out/GoGoBetter-app.zip
+            ios/out/GoGoBetter-unsigned.ipa.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          cat > release-notes.md <<'NOTES'
+          ## GoGoBetter (iOS, unsigned build)
+
+          **This IPA is unsigned.** iOS will not install it as-is — you need one of:
+
+          * **Sideloadly / AltStore / SideStore** with your own free Apple ID (7-day re-sign) or a paid developer account,
+          * **Xcode**: open `ios/GogoConnect.xcodeproj`, select your team, run on your iPhone,
+          * a TrollStore-compatible device (permanent install, no signing).
+
+          ### What works without an account
+          Tap **Use a demo scooter** on the login screen: the whole dashboard, lock/gear/headlight, settings
+          (units, zero start, regenerative mode), scooter + profile photos and the pairing sheet run on the
+          demo transport.
+
+          ### What needs your scooter + account
+          Email sign-in against `app.phantomgogo.com`, then real Bluetooth: the app performs the vendor
+          handshake (0x0C version → 0x02 auth → 0x06 time sync → 0x04 firmware) and polls telemetry groups
+          1/2 every 500 ms. Encrypted (v1) scooters additionally need the MAC that arrives with your account's
+          scooter list.
+
+          ### Notes
+          * Liquid Glass renders on iOS 26+; older iOS gets the material fallback.
+          * Speed limiting is intentionally disabled in the UI (the payload exists but is gated).
+          * Assets in `assets/` are the vendor's, extracted for reference only — do not redistribute.
+          NOTES
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              ios/out/GoGoBetter-unsigned.ipa \
+              ios/out/GoGoBetter-app.zip \
+              ios/out/GoGoBetter-unsigned.ipa.sha256 \
+              --clobber
+          else
+            gh release create "$TAG" \
+              ios/out/GoGoBetter-unsigned.ipa \
+              ios/out/GoGoBetter-app.zip \
+              ios/out/GoGoBetter-unsigned.ipa.sha256 \
+              --title "GoGoBetter $TAG" \
+              --notes-file release-notes.md \
+              --latest
+          fi
