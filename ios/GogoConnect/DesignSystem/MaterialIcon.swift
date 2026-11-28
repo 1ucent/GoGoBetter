@@ -23,7 +23,7 @@ struct MaterialIcon: View {
         Group {
             if Self.isAvailable {
                 Text(name)
-                    .font(.custom(Self.isAvailable ? family : postScriptName, size: size))
+                    .font(.custom(Self.family, size: size))
             } else {
                 Image(systemName: Self.fallbackSymbol(for: name))
                     .font(.system(size: size * 0.92, weight: .semibold))
