@@ -21,6 +21,8 @@ jobs:
   release:
     name: Build unsigned IPA and publish it
     runs-on: macos-26
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -64,26 +66,25 @@ jobs:
           rm -rf out && mkdir -p out/Payload
           cp -R "$APP" out/Payload/
           cd out
-          zip -qry "GoGoBetter-unsigned.ipa" Payload
-          zip -qry "GoGoBetter-app.zip" "Payload/GoGoBetter.app"
-          shasum -a 256 "GoGoBetter-unsigned.ipa" > "GoGoBetter-unsigned.ipa.sha256"
+          zip -qry "GoGoBetter-${TAG}-unsigned.ipa" Payload
+          zip -qry "GoGoBetter-${TAG}-app.zip" "Payload/GoGoBetter.app"
+          shasum -a 256 "GoGoBetter-${TAG}-unsigned.ipa" > "GoGoBetter-${TAG}-unsigned.ipa.sha256"
           rm -rf Payload
           ls -lh
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: GoGoBetter-unsigned-ipa
+          name: GoGoBetter-${TAG}-unsigned-ipa
           path: |
-            ios/out/GoGoBetter-unsigned.ipa
-            ios/out/GoGoBetter-app.zip
-            ios/out/GoGoBetter-unsigned.ipa.sha256
+            ios/out/GoGoBetter-${TAG}-unsigned.ipa
+            ios/out/GoGoBetter-${TAG}-app.zip
+            ios/out/GoGoBetter-${TAG}-unsigned.ipa.sha256
           if-no-files-found: error
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
 
@@ -113,15 +114,15 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \
-              ios/out/GoGoBetter-unsigned.ipa \
-              ios/out/GoGoBetter-app.zip \
-              ios/out/GoGoBetter-unsigned.ipa.sha256 \
+              "ios/out/GoGoBetter-${TAG}-unsigned.ipa" \
+              "ios/out/GoGoBetter-${TAG}-app.zip" \
+              "ios/out/GoGoBetter-${TAG}-unsigned.ipa.sha256" \
               --clobber
           else
             gh release create "$TAG" \
-              ios/out/GoGoBetter-unsigned.ipa \
-              ios/out/GoGoBetter-app.zip \
-              ios/out/GoGoBetter-unsigned.ipa.sha256 \
+              "ios/out/GoGoBetter-${TAG}-unsigned.ipa" \
+              "ios/out/GoGoBetter-${TAG}-app.zip" \
+              "ios/out/GoGoBetter-${TAG}-unsigned.ipa.sha256" \
               --title "GoGoBetter $TAG" \
               --notes-file release-notes.md \
               --latest
