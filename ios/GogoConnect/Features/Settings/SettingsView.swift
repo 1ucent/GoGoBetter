@@ -1,0 +1,286 @@
+import SwiftUI
+import PhotosUI
+import GogoKit
+
+struct SettingsView: View {
+    @Environment(ScooterStore.self) private var store
+
+    @State private var nameDraft = ""
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showPairing = false
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s18) {
+                header
+
+                section("Scooter") {
+                    nameRow
+                    rowDivider
+                    photoRow
+                }
+
+                section("Riding") {
+                    speedLimitRow
+                    rowDivider
+                    zeroStartRow
+                    rowDivider
+                    regenRow
+                }
+
+                section("App") {
+                    unitRow
+                }
+
+                section("Scooter connection") {
+                    pairingRow
+                    rowDivider
+                    syncRow
+                }
+
+                Text("Changes are written to the scooter over Bluetooth (zero start, regenerative mode, units) or saved on this iPhone (name, photo). Values are read back from the controller every time it connects.")
+                    .font(.system(size: Tokens.Fonts.caption))
+                    .foregroundStyle(Tokens.Colors.textFaint)
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.top, Tokens.Space.s2)
+            }
+            .padding(.horizontal, Tokens.Space.s20)
+            .padding(.top, Tokens.Space.s12)
+            .padding(.bottom, Tokens.Space.s56 + Tokens.Space.s40)
+        }
+        .background(AppBackground())
+        .onAppear { nameDraft = store.snapshot.name }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    store.setScooterImage(data)
+                }
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s4) {
+            Text("Settings")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .foregroundStyle(Tokens.Colors.text)
+            Text(store.isConnected ? "Connected to \(store.snapshot.name)" : "Not connected")
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(store.isConnected ? Tokens.Colors.green : Tokens.Colors.textFaint)
+        }
+    }
+
+    private func section<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s8) {
+            Text(title.uppercased())
+                .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
+                .tracking(1.4)
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .padding(.leading, Tokens.Space.s6)
+
+            VStack(spacing: 0) { content() }
+                .glassSurface(cornerRadius: Tokens.Radii.card)
+        }
+    }
+
+    private var rowDivider: some View {
+        Rectangle()
+            .fill(Tokens.Colors.strokeSoft)
+            .frame(height: 1)
+            .padding(.leading, Tokens.Space.s14)
+    }
+
+    // MARK: Rows
+
+    private var nameRow: some View {
+        HStack(spacing: Tokens.Space.s12) {
+            rowLabel(icon: "label", title: "Scooter name")
+            TextField("Scooter name", text: $nameDraft)
+                .multilineTextAlignment(.trailing)
+                .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                .foregroundStyle(Tokens.Colors.text)
+                .submitLabel(.done)
+                .onSubmit { store.rename(nameDraft) }
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var photoRow: some View {
+        PhotosPicker(selection: $photoItem, matching: .images) {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "image", title: "Custom scooter image")
+                Spacer()
+                Text(store.scooterImageData == nil ? "Choose" : "Change")
+                    .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.accent)
+            MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
+            }
+            .padding(Tokens.Space.s14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var speedLimitRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s8) {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "speed", title: "Gear limit")
+                Spacer()
+                Text("Not implemented")
+                    .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.textDim)
+                    .padding(.horizontal, Tokens.Space.s8)
+                    .padding(.vertical, Tokens.Space.s4)
+                    .background(Capsule().fill(Tokens.Colors.surfaceStrong))
+                Toggle("", isOn: .constant(false))
+                    .labelsHidden()
+                    .disabled(true)
+                    .opacity(0.4)
+            }
+            .padding(.horizontal, Tokens.Space.s14)
+            .padding(.top, Tokens.Space.s14)
+
+            Text(SpeedLimitSetting(gear: store.snapshot.gear, limitKph: 25).notice)
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .padding(.horizontal, Tokens.Space.s14)
+                .padding(.bottom, Tokens.Space.s14)
+        }
+        .opacity(0.55)
+        .accessibilityHint("Speed limiting is not implemented in this build")
+    }
+
+    private var zeroStartRow: some View {
+        HStack(spacing: Tokens.Space.s12) {
+            rowLabel(icon: "bolt", title: "Zero start")
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { store.snapshot.zeroStartEnabled },
+                set: { value in Task { await store.setZeroStart(value) } }
+            ))
+            .labelsHidden()
+            .tint(Tokens.Colors.blue)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var regenRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s12) {
+            rowLabel(icon: "autorenew", title: "Regenerative mode")
+            GlassSegmented(
+                options: RegenLevel.allCases,
+                selection: store.snapshot.regen,
+                label: { $0.title }
+            ) { level in
+                Task { await store.setRegen(level) }
+            }
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var unitRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s12) {
+            rowLabel(icon: "straighten", title: "Units")
+            GlassSegmented(
+                options: UnitSystem.allCases,
+                selection: store.unit,
+                label: { $0 == .imperial ? "Imperial (mi)" : "Metric (km)" }
+            ) { unit in
+                Task { await store.setUnit(unit) }
+            }
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var syncRow: some View {
+        Button {
+            Task { await store.syncFromScooter() }
+        } label: {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "refresh", title: "Read values from scooter")
+                Spacer()
+                MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
+            }
+            .padding(Tokens.Space.s14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var pairingRow: some View {
+        Button {
+            showPairing = true
+        } label: {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "bluetooth", title: "Scooter")
+                Spacer()
+                Text(store.transportLabel)
+                    .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.accent)
+                MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
+            }
+            .padding(Tokens.Space.s14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $showPairing) {
+            PairScooterView()
+                .presentationDetents([.large])
+                .presentationBackground(.clear)
+        }
+    }
+
+    private func rowLabel(icon: String, title: String) -> some View {
+        HStack(spacing: Tokens.Space.s10) {
+            MaterialIcon(name: icon, size: 17, color: Tokens.Colors.accent)
+                .frame(width: 22)
+            Text(title)
+                .font(.system(size: Tokens.Fonts.body, weight: .medium))
+                .foregroundStyle(Tokens.Colors.text)
+        }
+    }
+}
+
+// MARK: - Segmented control
+
+struct GlassSegmented<Option: Hashable>: View {
+    let options: [Option]
+    let selection: Option
+    let label: (Option) -> String
+    let onSelect: (Option) -> Void
+
+    var body: some View {
+        HStack(spacing: Tokens.Space.s4) {
+            ForEach(options, id: \.self) { option in
+                let selected = option == selection
+                Button {
+                    onSelect(option)
+                } label: {
+                    Text(label(option))
+                        .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                        .foregroundStyle(selected ? Tokens.Colors.bg : Tokens.Colors.textDim)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, Tokens.Space.s8)
+                        .background {
+                            if selected {
+                                Capsule().fill(Tokens.Colors.accent)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(Tokens.Space.s4)
+        .background(Capsule().fill(Tokens.Colors.surface))
+        .overlay(Capsule().strokeBorder(Tokens.Colors.strokeSoft, lineWidth: 1))
+    }
+}
+
+#Preview {
+    SettingsView().environment(ScooterStore())
+}
+

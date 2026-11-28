@@ -1,0 +1,23 @@
+# Derived / heavy tooling output (portable JDK, jadx, apktool, decompiled APK, screenshots)
+_work/
+
+# Source APKs - binary, kept on disk but out of version control
+GOGO-Connect_1.1.5_apkcube/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Xcode
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Python
+__pycache__/
+*.pyc
+
+# Local secrets produced by the helper tools
+token.json

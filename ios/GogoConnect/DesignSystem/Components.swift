@@ -1,0 +1,237 @@
+import SwiftUI
+
+// MARK: - Top bar pieces
+
+struct GlassIconButton: View {
+    let icon: String
+    var tint: Color = Tokens.Colors.text
+    var badge: Int = 0
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .topTrailing) {
+                MaterialIcon(name: icon, size: Tokens.Sizes.icon, color: tint)
+                    .frame(width: Tokens.Sizes.topButton, height: Tokens.Sizes.topButton)
+                    .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2, interactive: true)
+
+                if badge > 0 {
+                    Text("\(min(badge, 9))")
+                        .font(.system(size: Tokens.Fonts.micro, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 15, minHeight: 15)
+                        .background(Circle().fill(Tokens.Colors.red))
+                        .overlay(Circle().strokeBorder(Tokens.Colors.bg, lineWidth: 1.5))
+                        .offset(x: 2, y: -2)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct NamePill: View {
+    let name: String
+
+    var body: some View {
+        HStack(spacing: Tokens.Space.s6) {
+            Circle()
+                .fill(Tokens.Colors.accent)
+                .frame(width: 5, height: 5)
+                .shadow(color: Tokens.Colors.accent.opacity(0.8), radius: 4)
+            Text(name)
+                .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                .foregroundStyle(Tokens.Colors.text)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .padding(.horizontal, Tokens.Space.s10)
+        .padding(.vertical, Tokens.Space.s10)
+        .glassSurface(cornerRadius: Tokens.Radii.pill)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Scooter: \(name)")
+    }
+}
+
+struct BluetoothBadge: View {
+    let connected: Bool
+
+    var body: some View {
+        ZStack {
+            MaterialIcon(
+                name: "bluetooth",
+                size: 18,
+                color: connected ? Tokens.Colors.blue : Tokens.Colors.grey
+            )
+
+            if !connected {
+                Capsule()
+                    .fill(Tokens.Colors.grey)
+                    .frame(width: 19, height: 1.6)
+                    .rotationEffect(.degrees(-45))
+            }
+        }
+        .frame(width: Tokens.Sizes.topButton, height: Tokens.Sizes.topButton)
+        .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2)
+        .accessibilityLabel(connected ? "Bluetooth connected" : "Bluetooth disconnected")
+    }
+}
+
+struct BatteryBadge: View {
+    let percent: Int
+
+    private var color: Color {
+        if percent >= 80 { return Tokens.Colors.green }
+        if percent >= 20 { return Tokens.Colors.yellow }
+        return Tokens.Colors.red
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .strokeBorder(color.opacity(0.55), lineWidth: 1.2)
+                GeometryReader { proxy in
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(color)
+                        .frame(
+                            width: max(2, (proxy.size.width - 4) * CGFloat(max(0, min(100, percent))) / 100),
+                            height: max(1, proxy.size.height - 4)
+                        )
+                        .padding(2)
+                }
+            }
+            .frame(width: 25, height: 13)
+
+            RoundedRectangle(cornerRadius: 1)
+                .fill(color.opacity(0.55))
+                .frame(width: 2, height: 5)
+        }
+        .frame(height: Tokens.Sizes.topButton)
+        .padding(.horizontal, Tokens.Space.s10)
+        .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2)
+        .accessibilityLabel("Battery \(percent) percent")
+        .fixedSize()
+    }
+}
+
+struct RangeLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: Tokens.Fonts.body, weight: .semibold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(Tokens.Colors.text)
+            .padding(.horizontal, Tokens.Space.s12)
+            .frame(height: Tokens.Sizes.topButton)
+            .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2)
+            .accessibilityLabel("\(text) remaining")
+            .lineLimit(1)
+            .fixedSize()
+    }
+}
+
+// MARK: - Lock
+
+/// The centrepiece of the dashboard: a circular glass lock, blue while the
+/// scooter is locked and grey once it is open. It floats just right of the
+/// scooter's handlebar stem.
+struct LockControl: View {
+    let isLocked: Bool
+    var isBusy: Bool = false
+    var action: () -> Void
+
+    @State private var pulse = false
+    private var accent: Color { isLocked ? Tokens.Colors.blue : Tokens.Colors.grey }
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .strokeBorder(accent.opacity(isLocked ? 0.45 : 0.12), lineWidth: 1.4)
+                    .frame(width: Tokens.Sizes.lock + 12, height: Tokens.Sizes.lock + 12)
+                    .scaleEffect(pulse ? 1.03 : 0.97)
+                    .opacity(isLocked ? 1 : 0.4)
+
+                MaterialIcon(
+                    name: isLocked ? "lock" : "lock_open",
+                    size: Tokens.Sizes.lockIcon,
+                    color: isLocked ? Tokens.Colors.text : Tokens.Colors.textDim
+                )
+                .symbolEffect(.bounce, value: isLocked)
+                .frame(width: Tokens.Sizes.lock, height: Tokens.Sizes.lock)
+                .glassSurface(
+                    tint: isLocked ? Tokens.Colors.blue.opacity(0.30) : Tokens.Colors.surface,
+                    cornerRadius: Tokens.Sizes.lock / 2,
+                    interactive: true
+                )
+                .overlay {
+                    Circle().strokeBorder(accent.opacity(isLocked ? 0.6 : 0.18), lineWidth: 1)
+                }
+                .shadow(color: isLocked ? Tokens.Colors.blue.opacity(0.45) : .clear, radius: 30, y: 14)
+
+                if isBusy {
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(Tokens.Colors.text)
+                }
+            }
+            .frame(width: Tokens.Sizes.lockGesture, height: Tokens.Sizes.lockGesture)
+        }
+        .buttonStyle(.plain)
+        .animation(.easeInOut(duration: Tokens.Durations.fast), value: isLocked)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
+                pulse = true
+            }
+        }
+        .accessibilityLabel(isLocked ? "Scooter locked" : "Scooter unlocked")
+        .accessibilityHint(isLocked ? "Double tap to unlock" : "Double tap to lock")
+    }
+}
+
+// MARK: - Metric card
+
+struct MetricCard: View {
+    /// Material Icon name; pass `nil` for a text-only tile (the gear tile).
+    let icon: String?
+    let value: String
+    let caption: String
+    var accent: Color = Tokens.Colors.textDim
+    var action: (() -> Void)?
+
+    var body: some View {
+        if let action {
+            Button(action: action) { card }.buttonStyle(.plain)
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let icon {
+                MaterialIcon(name: icon, size: 17, color: accent)
+                Spacer(minLength: 0)
+            }
+            Text(value)
+                .font(.system(size: icon == nil ? 36 : Tokens.Fonts.metric, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Tokens.Colors.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+                .frame(maxWidth: icon == nil ? .infinity : nil, alignment: icon == nil ? .center : .leading)
+                .padding(.top, icon == nil ? 0 : 0)
+            Text(caption)
+                .font(.system(size: Tokens.Fonts.caption, weight: .medium))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .frame(maxWidth: icon == nil ? .infinity : nil, alignment: icon == nil ? .center : .leading)
+        }
+        .padding(Tokens.Space.s14)
+        .frame(maxWidth: .infinity, minHeight: Tokens.Sizes.metric, alignment: icon == nil ? .center : .leading)
+        .glassSurface(cornerRadius: Tokens.Radii.metric, interactive: action != nil)
+        .contentShape(Rectangle())
+    }
+}
+

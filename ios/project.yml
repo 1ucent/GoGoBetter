@@ -1,0 +1,48 @@
+name: GogoConnect
+options:
+  bundleIdPrefix: com.gogoconnect
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+packages:
+  GogoKit:
+    path: GogoKit
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  GogoConnect:
+    type: application
+    platform: iOS
+    sources:
+      - path: GogoConnect
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gogoconnect.app
+        PRODUCT_NAME: GOGO Connect
+        INFOPLIST_FILE: GogoConnect/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+    dependencies:
+      - package: GogoKit
+
+schemes:
+  GogoConnect:
+    build:
+      targets:
+        GogoConnect: all
+    run:
+      config: Debug
+    archive:
+      config: Release

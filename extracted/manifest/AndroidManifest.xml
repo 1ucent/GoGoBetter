@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="36" android:compileSdkVersionCodename="16" android:requiredSplitTypes="base__abi,base__density" android:splitTypes="" package="com.dt.smart.gogo" platformBuildVersionCode="36" platformBuildVersionName="16">
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH"/>
+    <uses-permission android:maxSdkVersion="30" android:name="android.permission.BLUETOOTH_ADMIN"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.FLASHLIGHT"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.MOUNT_UNMOUNT_FILESYSTEMS"/>
+    <permission android:name="com.dt.smart.gogo.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.dt.smart.gogo.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
+    <application android:allowBackup="true" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:extractNativeLibs="false" android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:name="com.dt.smart.gogo.App" android:networkSecurityConfig="@xml/network_security_config" android:requestLegacyExternalStorage="true" android:roundIcon="@mipmap/ic_launcher" android:supportsRtl="true" android:theme="@style/AppTheme">
+        <activity android:configChanges="keyboard|keyboardHidden|orientation" android:exported="true" android:name="com.dt.smart.gogo.ui.splash.SplashActivity" android:theme="@style/SplashLauncher">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:exported="false" android:name="com.dt.smart.gogo.ui.login.verify.LoginVerifyAct" android:screenOrientation="portrait"/>
+        <activity android:exported="false" android:launchMode="singleTask" android:name="com.dt.smart.gogo.ui.home.HomeActivity" android:screenOrientation="portrait"/>
+        <activity android:exported="false" android:name="com.dt.smart.gogo.ui.register.success.RegisterSuccessAct" android:screenOrientation="portrait"/>
+        <activity android:exported="false" android:name="com.dt.smart.gogo.ui.register.RegisterAct" android:screenOrientation="portrait"/>
+        <activity android:exported="false" android:name="com.dt.smart.gogo.ui.login.LoginAct" android:screenOrientation="portrait"/>
+        <activity android:exported="false" android:name="com.dt.smart.gogo.ui.web.H5Activity" android:screenOrientation="portrait"/>
+        <activity android:name="com.dt.smart.gogo.ui.bind.search.BleSearchAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.device.setting.DeviceSettingAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.device.upgrade.UpgradeAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.device.modify.name.ModifyDeviceNameAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.device.modify.photo.ModifyDevicePhotoAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.device.near.NearUnlockAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.pdf.PdfAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.device.alert.DeviceAlertAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.bind.setting.DeviceBoundSettingAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.me.user.UserAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.me.user.info.UserInfoAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.me.user.pwd.ModifyUserPwdAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.about.AboutAppAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.me.faq.FaqAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.me.feedback.FeedBackAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.preview.BigImagePreviewActivity"/>
+        <activity android:name="com.dt.smart.gogo.ui.me.feedback.conversation.FeedBackConversationAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.me.feedback.create.CreateFeedBackAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.record.rank.RankAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.record.chart.RecordChartAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.login.pwd.ForgetPwdAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.login.pwd.reset.PwdResetAct"/>
+        <activity android:name="com.dt.smart.gogo.ui.me.medal.MedalActivity"/>
+        <provider android:authorities="com.dt.smart.gogo.fileProvider" android:exported="false" android:grantUriPermissions="true" android:name="androidx.core.content.FileProvider">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
+        </provider>
+        <provider android:authorities="com.dt.smart.gogo.androidx-startup" android:exported="false" android:name="androidx.startup.InitializationProvider">
+            <meta-data android:name="com.dt.smart.gogo.startup.AppInitializer" android:value="androidx.startup"/>
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" android:value="androidx.startup"/>
+            <meta-data android:name="androidx.lifecycle.ProcessLifecycleInitializer" android:value="androidx.startup"/>
+            <meta-data android:name="com.coder.vincent.smart_toast.SmartToastInitializer" android:value="androidx.startup"/>
+            <meta-data android:name="com.coder.vincent.series.common_lib.CommonLibInitializer" android:value="androidx.startup"/>
+            <meta-data android:name="com.king.logx.initialize.LogXInitializer" android:value="androidx.startup"/>
+            <meta-data android:name="androidx.profileinstaller.ProfileInstallerInitializer" android:value="androidx.startup"/>
+        </provider>
+        <meta-data android:name="android.notch_support" android:value="true"/>
+        <meta-data android:name="notch.config" android:value="portrait|landscape"/>
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true"/>
+        <provider android:authorities="com.dt.smart.gogo.therouter.TheRouteContentProvider" android:exported="false" android:name="com.therouter.InnerTheRouterContentProvider"/>
+        <service android:enabled="false" android:exported="false" android:name="androidx.camera.core.impl.MetadataHolderService">
+            <meta-data android:name="androidx.camera.core.impl.MetadataHolderService.DEFAULT_CONFIG_PROVIDER" android:value="androidx.camera.camera2.Camera2Config$DefaultProvider"/>
+        </service>
+        <activity android:name="com.previewlibrary.GPreviewActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <activity android:name="com.previewlibrary.GPVideoPlayerActivity"/>
+        <activity android:configChanges="keyboardHidden|orientation|screenSize" android:name="com.huantansheng.easyphotos.ui.EasyPhotosActivity" android:screenOrientation="portrait" android:theme="@style/EasyPhotosTheme"/>
+        <activity android:configChanges="keyboardHidden|orientation|screenSize" android:name="com.huantansheng.easyphotos.ui.PreviewActivity" android:screenOrientation="portrait" android:theme="@style/EasyPhotosFullscreenTheme"/>
+        <activity android:configChanges="keyboardHidden|orientation|screenSize" android:name="com.huantansheng.easyphotos.ui.PuzzleActivity" android:screenOrientation="portrait" android:theme="@style/EasyPhotosTheme" android:windowSoftInputMode="adjustPan"/>
+        <activity android:configChanges="keyboardHidden|orientation|screenSize" android:name="com.huantansheng.easyphotos.ui.PuzzleSelectorActivity" android:screenOrientation="portrait" android:theme="@style/EasyPhotosTheme"/>
+        <service android:directBootAware="true" android:exported="false" android:name="androidx.room.MultiInstanceInvalidationService"/>
+        <receiver android:directBootAware="false" android:enabled="true" android:exported="true" android:name="androidx.profileinstaller.ProfileInstallReceiver" android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SKIP_FILE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION"/>
+            </intent-filter>
+        </receiver>
+        <provider android:authorities="com.dt.smart.gogo.com.liulishuo.okdownload" android:exported="false" android:name="com.liulishuo.okdownload.OkDownloadProvider"/>
+        <provider android:authorities="com.dt.smart.gogo.autosize-init-provider" android:exported="false" android:multiprocess="true" android:name="me.jessyan.autosize.InitProvider"/>
+        <meta-data android:name="com.android.vending.splits.required" android:value="true"/>
+        <meta-data android:name="com.android.stamp.source" android:value="https://play.google.com/store"/>
+        <meta-data android:name="com.android.stamp.type" android:value="STAMP_TYPE_DISTRIBUTION_APK"/>
+        <meta-data android:name="com.android.vending.splits" android:resource="@xml/splits0"/>
+        <meta-data android:name="com.android.vending.derived.apk.id" android:value="3"/>
+    </application>
+</manifest>

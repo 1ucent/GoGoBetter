@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GOGO Connect — SwiftUI preview</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="fonts/material-icons.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- icon sprite: mirrors the SF Symbols used in the SwiftUI views -->
+<div class="stage">
+  <div class="device">
+    <div class="screen" id="screen">
+
+      <!-- ============================ HOME ============================ -->
+      <section class="tab-screen is-active" id="tab-home" aria-label="Home">
+        <header class="topbar">
+          <button class="glass icon-btn" id="bell" aria-label="Scooter alerts">
+            <span class="ms">notifications</span>
+            <span class="badge is-hidden" id="bell-badge">1</span>
+          </button>
+
+          <div class="glass name-pill" id="name-pill">
+            <i class="dot"></i><span id="scooter-name">GOGO One</span>
+          </div>
+
+          <div class="spacer"></div>
+
+          <div class="glass chip bt is-connected" id="bt" title="Bluetooth">
+            <span class="ms">bluetooth</span>
+            <span class="slash" id="bt-slash"></span>
+          </div>
+
+          <div class="glass chip battery is-good" id="battery-chip" title="Battery">
+            <span class="battery-shell"><span class="battery-fill" id="battery-fill"></span></span>
+            <span class="battery-cap"></span>
+          </div>
+
+          <div class="glass chip range" id="range">24 mi</div>
+        </header>
+
+        <div class="hero">
+          <button class="lock" id="lock" aria-pressed="true">
+            <span class="pulse"></span>
+            <span class="lock-card glass">
+              <span class="ms lock-icon" id="lock-icon">lock</span>
+            </span>
+          </button>
+          <div class="hero-glow"></div>
+          <img class="scooter" id="hero-scooter" src="img/scooter-hero.png" alt="Scooter">
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="metrics">
+          <div class="col">
+            <div class="glass metric">
+              <span class="ms metric-icon">schedule</span>
+              <strong id="ride-time">37.4 h</strong>
+              <span>Total ride time</span>
+            </div>
+            <div class="glass metric">
+              <span class="ms metric-icon">speed</span>
+              <strong id="odometer">412 mi</strong>
+              <span>Odometer</span>
+            </div>
+          </div>
+          <div class="col">
+            <button class="glass metric tappable no-icon" id="gear">
+              
+              <strong id="gear-value">M</strong>
+              <span>Gear</span>
+            </button>
+            <button class="glass metric tappable" id="headlight">
+              <span class="ms metric-icon" id="headlight-icon">lightbulb_outline</span>
+              <strong id="headlight-value">Off</strong>
+              <span>Headlight</span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <!-- ========================== SETTINGS ========================== -->
+      <section class="tab-screen" id="tab-settings" aria-label="Settings">
+        <header class="screen-head">
+          <h1>Settings</h1>
+          <p id="settings-status" class="status">Connected to GOGO One</p>
+        </header>
+
+        <h2 class="section-label">Scooter</h2>
+        <div class="glass card">
+          <div class="row">
+            <span class="row-label"><span class="ms small accent">label</span>Scooter name</span>
+            <input id="name-input" class="row-input" value="GOGO One" maxlength="24" aria-label="Scooter name">
+          </div>
+          <div class="row-divider"></div>
+          <button class="row" id="photo-row">
+            <span class="row-label"><span class="ms small accent">image</span>Custom scooter image</span>
+            <span class="row-action"><span id="photo-action">Choose</span><span class="ms chevron">chevron_right</span></span>
+          </button>
+        </div>
+
+        <h2 class="section-label">Riding</h2>
+        <div class="glass card">
+          <div class="row is-disabled" aria-disabled="true">
+            <span class="row-label"><span class="ms small accent">speed</span>Gear limit</span>
+            <span class="row-action">
+              <span class="flag">Not implemented</span>
+              <span class="switch is-off"><i></i></span>
+            </span>
+          </div>
+          <p class="notice">Speed limiting is not implemented in this build. The scooter still enforces the limits stored in its controller.</p>
+          <div class="row-divider"></div>
+          <div class="row">
+            <span class="row-label"><span class="ms small accent">bolt</span>Zero start</span>
+            <button class="switch" id="zero-start" role="switch" aria-checked="false"><i></i></button>
+          </div>
+          <div class="row-divider"></div>
+          <div class="row stack">
+            <span class="row-label"><span class="ms small accent">autorenew</span>Regenerative mode</span>
+            <div class="segmented" id="regen" role="radiogroup">
+              <button role="radio" data-value="0">Low</button>
+              <button role="radio" data-value="1" class="is-selected">Medium</button>
+              <button role="radio" data-value="2">High</button>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="section-label">App</h2>
+        <div class="glass card">
+          <div class="row stack">
+            <span class="row-label"><span class="ms small accent">straighten</span>Units</span>
+            <div class="segmented" id="units" role="radiogroup">
+              <button role="radio" data-value="imperial" class="is-selected">Imperial (mi)</button>
+              <button role="radio" data-value="metric">Metric (km)</button>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="section-label">Scooter connection</h2>
+        <div class="glass card">
+          <button class="row" id="transport-row">
+            <span class="row-label"><span class="ms small accent">bluetooth</span>Scooter</span>
+            <span class="row-action"><span id="transport-label">Demo</span><span class="ms chevron">chevron_right</span></span>
+          </button>
+          <div class="row-divider"></div>
+          <button class="row" id="sync-row">
+            <span class="row-label"><span class="ms small accent">refresh</span>Read values from scooter</span>
+            <span class="row-action"><span class="ms chevron">chevron_right</span></span>
+          </button>
+        </div>
+
+        <p class="footnote">Settings are read from the scooter every time it connects, so what you see here is what the controller has stored.</p>
+      </section>
+
+      <!-- =========================== PROFILE =========================== -->
+      <section class="tab-screen" id="tab-profile" aria-label="Profile">
+        <header class="screen-head"><h1>Profile</h1></header>
+
+        <div class="glass card account">
+          <button class="avatar" id="avatar" aria-label="Change profile photo">
+            <span class="ms" id="avatar-icon">person</span>
+            <img class="avatar-img is-hidden" id="avatar-img" alt="">
+            <span class="avatar-cam"><span class="ms">photo_camera</span></span>
+          </button>
+          <strong id="profile-email">Not signed in</strong>
+          <span class="subtle" id="profile-sub">Sign in to sync the scooter, trips and settings.</span>
+          <button class="primary-btn" id="auth-btn">Sign in with GOGO account</button>
+        </div>
+
+        <h2 class="section-label">Scooter</h2>
+        <div class="glass card">
+          <div class="info-row"><span>Name</span><strong id="info-name">GOGO One</strong></div>
+          <div class="info-row"><span>Bluetooth</span><strong id="info-bt">Connected</strong></div>
+          <div class="info-row"><span>Protocol</span><strong id="info-protocol">v1</strong></div>
+          <div class="info-row"><span>Gear</span><strong id="info-gear">M</strong></div>
+          <div class="info-row"><span>Battery</span><strong id="info-battery">84 %</strong></div>
+          <div class="info-row"><span>Zero start</span><strong id="info-zero">Off</strong></div>
+          <div class="info-row"><span>Regenerative</span><strong id="info-regen">Medium</strong></div>
+          <div class="info-row"><span>Meter firmware</span><strong id="info-fw">V1.2.3</strong></div>
+        </div>
+
+        <h2 class="section-label">Preview build</h2>
+        <div class="glass card">
+          <p class="body-text">The dashboard, settings and this profile run on the demo scooter transport so the UI can be reviewed. CoreBluetooth transport and the GOGO account network layer are the next milestone.</p>
+        </div>
+      </section>
+
+      <!-- ============================ TAB BAR ========================== -->
+      <nav class="glass tabbar" role="tablist" aria-label="Tabs">
+        <button class="tab" data-tab="settings" role="tab" aria-label="Settings">
+          <span class="ms">settings</span><span class="tab-text">Settings</span>
+        </button>
+        <button class="tab is-selected" data-tab="home" role="tab" aria-selected="true" aria-label="Home">
+          <span class="ms">home</span><span class="tab-text">Home</span>
+        </button>
+        <button class="tab avatar-tab" data-tab="profile" role="tab" aria-label="Profile">
+          <span class="tab-avatar"><span class="ms" id="tab-avatar-icon">person</span><img class="is-hidden" id="tab-avatar-img" alt=""></span>
+        </button>
+      </nav>
+
+      <!-- ========================= ALERTS SHEET ======================== -->
+      <div class="sheet-scrim is-hidden" id="fault-scrim">
+        <div class="sheet glass" role="dialog" aria-modal="true" aria-label="Scooter alerts">
+          <header class="sheet-head">
+            <div>
+              <h2>Scooter alerts</h2>
+              <p class="subtle">Error codes reported over Bluetooth</p>
+            </div>
+            <button class="text-btn" id="fault-close">Done</button>
+          </header>
+          <div class="sheet-body">
+            <div class="empty" id="fault-empty">
+              <span class="ms big">check_circle</span>
+              <strong>No alerts</strong>
+              <p>The scooter has not reported any error codes.</p>
+            </div>
+            <ul class="fault-list is-hidden" id="fault-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== SIGN-IN SHEET ======================= -->
+      <div class="sheet-scrim is-hidden" id="auth-scrim">
+        <div class="sheet glass" role="dialog" aria-modal="true" aria-label="Sign in">
+          <header class="sheet-head">
+            <div>
+              <h2>Sign in</h2>
+              <p class="subtle">Use your GOGO account to load your scooter, its settings and its history.</p>
+            </div>
+            <button class="text-btn" id="auth-close">Close</button>
+          </header>
+          <div class="sheet-body">
+            <label class="field">
+              <span>Email</span>
+              <input id="auth-email" type="email" placeholder="you@example.com" autocomplete="username">
+            </label>
+            <label class="field">
+              <span>Password</span>
+              <input id="auth-password" type="password" placeholder="Password" autocomplete="current-password">
+            </label>
+            <p class="error is-hidden" id="auth-error"></p>
+            <button class="primary-btn" id="auth-submit">Sign in</button>
+            <p class="footnote">Email sign-in only. SMS codes in the vendor app require an 11-digit China mobile number and are out of scope for this build.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======================== PAIRING SHEET ======================= -->
+      <div class="sheet-scrim is-hidden" id="pair-scrim">
+        <div class="sheet glass" role="dialog" aria-modal="true" aria-label="Pair scooter">
+          <header class="sheet-head">
+            <div>
+              <h2>Pair scooter</h2>
+              <p class="subtle">Wake the scooter and keep it within a metre.</p>
+            </div>
+            <button class="text-btn" id="pair-close">Done</button>
+          </header>
+          <div class="sheet-body">
+            <button class="pair-device" data-name="GOGO One" data-id="9C2F1A3B">
+              <span class="ms accent">bluetooth</span>
+              <span class="pair-copy"><strong>GOGO One</strong><span>9C2F1A3B · −54 dBm</span></span>
+              <span class="ms chevron">chevron_right</span>
+            </button>
+            <button class="pair-device" data-name="LEQI-2F9C" data-id="77B0C411">
+              <span class="ms accent">bluetooth</span>
+              <span class="pair-copy"><strong>LEQI-2F9C</strong><span>77B0C411 · −71 dBm</span></span>
+              <span class="ms chevron">chevron_right</span>
+            </button>
+            <p class="footnote">iOS hides the scooter's Bluetooth address, so encrypted (v1) scooters also need the address from your GOGO account.</p>
+            <button class="primary-btn is-secondary" id="use-demo">Use the demo scooter</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="home-indicator"></div>
+    </div>
+  </div>
+
+  <!-- ========================= PREVIEW INSPECTOR ===================== -->
+  <aside class="inspector" aria-label="Preview controls">
+    <h1>GOGO Connect <span>preview</span></h1>
+    <p class="inspector-lead">A 1:1 translation of the SwiftUI views. Colours, radii, spacing and type sizes come from <code>design/tokens.json</code>; state names match <code>ScooterStore</code>.</p>
+
+    <div class="inspector-group">
+      <label class="inspector-row">
+        <span>Bluetooth connected</span>
+        <input type="checkbox" id="sim-bt" checked>
+      </label>
+      <label class="inspector-row">
+        <span>Battery <b id="sim-battery-value">84%</b></span>
+        <input type="range" id="sim-battery" min="0" max="100" value="84">
+      </label>
+      <label class="inspector-row">
+        <span>Range (km) <b id="sim-range-value">38.6</b></span>
+        <input type="range" id="sim-range" min="0" max="80" step="0.1" value="38.6">
+      </label>
+      <div class="inspector-row">
+        <span>Add scooter alert</span>
+        <button class="mini-btn" id="sim-fault">E1B</button>
+      </div>
+      <div class="inspector-row">
+        <span>Reset state</span>
+        <button class="mini-btn" id="sim-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="inspector-group">
+      <h2>State</h2>
+      <pre id="state-view"></pre>
+    </div>
+
+    <p class="inspector-foot">Implemented commands: lock, gear, headlight, zero start, units, regenerative mode. Speed limiting is intentionally disabled.</p>
+  </aside>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
+
+
+

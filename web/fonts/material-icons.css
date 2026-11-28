@@ -1,0 +1,37 @@
+/* Google Material Icons (classic set) self-hosted so the preview works offline.
+   Glyphs are selected with ligatures: <span class="ms">home</span> */
+
+@font-face {
+  font-family: 'Material Icons';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url(MaterialIcons-Regular.ttf) format('truetype');
+}
+
+.ms {
+  font-family: 'Material Icons';
+  font-weight: normal;
+  font-style: normal;
+  font-size: var(--size-icon);
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  color: inherit;
+  flex: 0 0 auto;
+  user-select: none;
+}
+
+.ms.small { font-size: 16px; }
+.ms.big { font-size: 34px; }
+.ms.chevron { font-size: 15px; }
+.ms.accent { color: var(--color-accent); }
+.ms.metric-icon { font-size: 17px; color: var(--color-textDim); margin-bottom: auto; }
+.ms.lock-icon { font-size: var(--size-lockIcon); color: #fff; }

@@ -1,0 +1,351 @@
+import Foundation
+import CoreBluetooth
+import GogoKit
+
+/// Real CoreBluetooth transport for the scooter.
+///
+/// iOS never exposes a peripheral's Bluetooth address, so the MAC used by the
+/// v1 frame header comes from the GOGO account (`CarDevice.bluetooth`). When the
+/// scooter answers the version check with 0 (v0 framing) no MAC is needed.
+@MainActor
+final class BluetoothScooterLink: NSObject, ScooterLink {
+    struct Discovered: Identifiable, Hashable {
+        let id: UUID
+        let name: String
+        let rssi: Int
+    }
+
+    // GATT profile (see docs/01-BLE-PROTOCOL.md)
+    private static let serviceUUID = CBUUID(string: "0000FFF0-0000-1000-8000-00805F9B34FB")
+    private static let notifyUUID = CBUUID(string: "0000FFF1-0000-1000-8000-00805F9B34FB")
+    private static let writeUUID = CBUUID(string: "0000FFF2-0000-1000-8000-00805F9B34FB")
+
+    var onEvent: ((ScooterEvent) -> Void)?
+    var onState: ((ConnectionState) -> Void)?
+    var onDiscovered: ((Discovered) -> Void)?
+
+    var protocolVersion: Int { session?.protocolVersion ?? 0 }
+
+    private let targetIdentifier: UUID?
+    private let mac: String?
+    private var central: CBCentralManager?
+    private var peripheral: CBPeripheral?
+    private var notifyCharacteristic: CBCharacteristic?
+    private var writeCharacteristic: CBCharacteristic?
+    private var session: ScooterSession?
+
+    private var powerContinuation: CheckedContinuation<Void, Error>?
+    private var scanContinuation: CheckedContinuation<CBPeripheral, Error>?
+    private var connectContinuation: CheckedContinuation<Void, Error>?
+    private var serviceContinuation: CheckedContinuation<Void, Error>?
+    private var notifyContinuation: CheckedContinuation<Void, Error>?
+    private var pairingScan = false
+
+    init(identifier: UUID?, mac: String?) {
+        self.targetIdentifier = identifier
+        self.mac = mac
+        super.init()
+    }
+
+    // MARK: ScooterLink
+
+    func connect() async {
+        onState?(.connecting)
+        do {
+            try await ensurePoweredOn()
+            let peripheral = try await resolvePeripheral()
+            self.peripheral = peripheral
+            peripheral.delegate = self
+
+            try await connect(peripheral)
+            try await discoverGATT(on: peripheral)
+
+            let session = ScooterSession(mac: mac) { [weak self] frame in
+                guard let self, let peripheral = self.peripheral else {
+                    throw ScooterError.notConnected
+                }
+                try await self.write(frame, to: peripheral)
+            }
+            session.onEvent = { [weak self] event in
+                self?.onEvent?(event)
+            }
+            self.session = session
+
+            try await session.handshake()
+            session.startPolling()
+            onState?(.connected)
+        } catch {
+            onState?(.failed(error.localizedDescription))
+            disconnect()
+        }
+    }
+
+    func disconnect() {
+        session?.stop()
+        session = nil
+        if let peripheral, let central {
+            central.cancelPeripheralConnection(peripheral)
+        }
+        peripheral = nil
+        notifyCharacteristic = nil
+        writeCharacteristic = nil
+        onState?(.disconnected)
+    }
+
+    func send(_ command: ScooterCommand, payload: [UInt8]) async throws {
+        guard let session else { throw ScooterError.notConnected }
+        try await session.send(command, payload: payload)
+    }
+
+    func send(_ command: ControlCommand) async throws {
+        guard let session else { throw ScooterError.notConnected }
+        try await session.sendControl(command)
+    }
+
+    func requestGroup(_ group: Int) async {
+        await session?.requestGroup(group)
+    }
+
+    // MARK: Pairing scan
+
+    func startPairingScan() {
+        pairingScan = true
+        if central == nil {
+            central = CBCentralManager(delegate: self, queue: .main)
+        }
+        central?.scanForPeripherals(
+            withServices: nil,
+            options: [CBCentralManagerScanOptionAllowDuplicatesKey: false]
+        )
+    }
+
+    func stopPairingScan() {
+        pairingScan = false
+        central?.stopScan()
+    }
+
+    // MARK: Power / discovery
+
+    private func ensurePoweredOn() async throws {
+        if central == nil {
+            central = CBCentralManager(delegate: self, queue: .main)
+        }
+        guard let central else {
+            throw ScooterError.bluetoothUnavailable("no central manager")
+        }
+        if central.state == .poweredOn { return }
+
+        try await withCheckedThrowingContinuation { continuation in
+            powerContinuation = continuation
+        }
+    }
+
+    private func resolvePeripheral() async throws -> CBPeripheral {
+        guard let central else {
+            throw ScooterError.bluetoothUnavailable("no central manager")
+        }
+        if let targetIdentifier,
+           let known = central.retrievePeripherals(withIdentifiers: [targetIdentifier]).first {
+            return known
+        }
+
+        onState?(.scanning)
+        central.scanForPeripherals(
+            withServices: nil,
+            options: [CBCentralManagerScanOptionAllowDuplicatesKey: false]
+        )
+
+        return try await withCheckedThrowingContinuation { continuation in
+            scanContinuation = continuation
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 12_000_000_000)
+                guard let self, let pending = self.scanContinuation else { return }
+                self.scanContinuation = nil
+                self.central?.stopScan()
+                pending.resume(throwing: ScooterError.peripheralNotFound)
+            }
+        }
+    }
+
+    private func connect(_ peripheral: CBPeripheral) async throws {
+        guard let central else { throw ScooterError.notConnected }
+        try await withCheckedThrowingContinuation { continuation in
+            connectContinuation = continuation
+            central.connect(peripheral, options: nil)
+        }
+    }
+
+    private func discoverGATT(on peripheral: CBPeripheral) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            serviceContinuation = continuation
+            peripheral.discoverServices([Self.serviceUUID])
+        }
+    }
+
+    /// Splits a frame to the write-without-response MTU.
+    private func write(_ frame: [UInt8], to peripheral: CBPeripheral) async throws {
+        guard let characteristic = writeCharacteristic else {
+            throw ScooterError.notConnected
+        }
+        let mtu = max(20, peripheral.maximumWriteValueLength(for: .withoutResponse))
+        var offset = 0
+        while offset < frame.count {
+            let end = min(offset + mtu, frame.count)
+            peripheral.writeValue(Data(frame[offset..<end]), for: characteristic, type: .withoutResponse)
+            offset = end
+            if offset < frame.count {
+                try? await Task.sleep(nanoseconds: 15_000_000)
+            }
+        }
+    }
+}
+
+// The central manager is created with `queue: .main`, so every delegate callback
+// already runs on the main actor.
+extension BluetoothScooterLink: CBCentralManagerDelegate, CBPeripheralDelegate {
+    func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        switch central.state {
+        case .poweredOn:
+            if let continuation = powerContinuation {
+                powerContinuation = nil
+                continuation.resume()
+            }
+        case .unauthorized, .unsupported, .poweredOff:
+            let reason = central.state == .poweredOff ? "Bluetooth is off" : "Bluetooth is not permitted"
+            if let continuation = powerContinuation {
+                powerContinuation = nil
+                continuation.resume(throwing: ScooterError.bluetoothUnavailable(reason))
+            }
+            onState?(.failed(reason))
+        default:
+            break
+        }
+    }
+
+    func centralManager(
+        _ central: CBCentralManager,
+        didDiscover peripheral: CBPeripheral,
+        advertisementData: [String: Any],
+        rssi RSSI: NSNumber
+    ) {
+        let name = peripheral.name
+            ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String
+            ?? "Unknown scooter"
+
+        if pairingScan {
+            onDiscovered?(Discovered(id: peripheral.identifier, name: name, rssi: RSSI.intValue))
+            return
+        }
+
+        guard let pending = scanContinuation else { return }
+        scanContinuation = nil
+        central.stopScan()
+        pending.resume(returning: peripheral)
+    }
+
+    func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        if let continuation = connectContinuation {
+            connectContinuation = nil
+            continuation.resume()
+        }
+    }
+
+    func centralManager(
+        _ central: CBCentralManager,
+        didFailToConnect peripheral: CBPeripheral,
+        error: Error?
+    ) {
+        if let continuation = connectContinuation {
+            connectContinuation = nil
+            continuation.resume(throwing: error ?? ScooterError.peripheralNotFound)
+        }
+    }
+
+    func centralManager(
+        _ central: CBCentralManager,
+        didDisconnectPeripheral peripheral: CBPeripheral,
+        error: Error?
+    ) {
+        session?.stop()
+        session = nil
+        onState?(.disconnected)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard let continuation = serviceContinuation else { return }
+        if let error {
+            serviceContinuation = nil
+            continuation.resume(throwing: error)
+            return
+        }
+        guard let service = peripheral.services?.first(where: { $0.uuid == Self.serviceUUID }) else {
+            serviceContinuation = nil
+            continuation.resume(throwing: ScooterError.protocolViolation("FFF0 service missing"))
+            return
+        }
+        peripheral.discoverCharacteristics([Self.notifyUUID, Self.writeUUID], for: service)
+    }
+
+    func peripheral(
+        _ peripheral: CBPeripheral,
+        didDiscoverCharacteristicsFor service: CBService,
+        error: Error?
+    ) {
+        guard let continuation = serviceContinuation else { return }
+        if let error {
+            serviceContinuation = nil
+            continuation.resume(throwing: error)
+            return
+        }
+
+        for characteristic in service.characteristics ?? [] {
+            switch characteristic.uuid {
+            case Self.notifyUUID:
+                notifyCharacteristic = characteristic
+            case Self.writeUUID:
+                writeCharacteristic = characteristic
+            default:
+                break
+            }
+        }
+
+        guard let notify = notifyCharacteristic, writeCharacteristic != nil else {
+            serviceContinuation = nil
+            continuation.resume(throwing: ScooterError.protocolViolation("FFF1/FFF2 missing"))
+            return
+        }
+
+        // Wait for notifications to be live before the handshake starts.
+        notifyContinuation = continuation
+        serviceContinuation = nil
+        peripheral.setNotifyValue(true, for: notify)
+    }
+
+    func peripheral(
+        _ peripheral: CBPeripheral,
+        didUpdateNotificationStateFor characteristic: CBCharacteristic,
+        error: Error?
+    ) {
+        guard let continuation = notifyContinuation else { return }
+        notifyContinuation = nil
+        if let error {
+            continuation.resume(throwing: error)
+        } else {
+            continuation.resume()
+        }
+    }
+
+    func peripheral(
+        _ peripheral: CBPeripheral,
+        didUpdateValueFor characteristic: CBCharacteristic,
+        error: Error?
+    ) {
+        guard error == nil, let data = characteristic.value else { return }
+        let bytes = [UInt8](data)
+        Task { @MainActor [weak self] in
+            self?.session?.receive(bytes)
+        }
+    }
+}
+
+
