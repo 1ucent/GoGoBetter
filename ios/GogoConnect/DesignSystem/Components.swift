@@ -120,7 +120,7 @@ struct RangeLabel: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: Tokens.Fonts.body, weight: .semibold, design: .rounded))
+            .font(.system(size: Tokens.Fonts.body, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(Tokens.Colors.text)
             .padding(.horizontal, Tokens.Space.s12)
@@ -142,34 +142,30 @@ struct LockControl: View {
     var isBusy: Bool = false
     var action: () -> Void
 
-    @State private var pulse = false
     private var accent: Color { isLocked ? Tokens.Colors.blue : Tokens.Colors.grey }
 
     var body: some View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .strokeBorder(accent.opacity(isLocked ? 0.45 : 0.12), lineWidth: 1.4)
+                    .strokeBorder(accent.opacity(isLocked ? 0.28 : 0.10), lineWidth: 1)
                     .frame(width: Tokens.Sizes.lock + 12, height: Tokens.Sizes.lock + 12)
-                    .scaleEffect(pulse ? 1.03 : 0.97)
-                    .opacity(isLocked ? 1 : 0.4)
 
                 MaterialIcon(
                     name: isLocked ? "lock" : "lock_open",
                     size: Tokens.Sizes.lockIcon,
                     color: isLocked ? Tokens.Colors.text : Tokens.Colors.textDim
                 )
-                .symbolEffect(.bounce, value: isLocked)
                 .frame(width: Tokens.Sizes.lock, height: Tokens.Sizes.lock)
                 .glassSurface(
-                    tint: isLocked ? Tokens.Colors.blue.opacity(0.30) : Tokens.Colors.surface,
+                    tint: isLocked ? Tokens.Colors.blue.opacity(0.18) : Tokens.Colors.surface,
                     cornerRadius: Tokens.Sizes.lock / 2,
                     interactive: true
                 )
                 .overlay {
-                    Circle().strokeBorder(accent.opacity(isLocked ? 0.6 : 0.18), lineWidth: 1)
+                    Circle().strokeBorder(accent.opacity(isLocked ? 0.35 : 0.14), lineWidth: 1)
                 }
-                .shadow(color: isLocked ? Tokens.Colors.blue.opacity(0.45) : .clear, radius: 30, y: 14)
+                .shadow(color: Tokens.Colors.shadow, radius: 14, y: 6)
 
                 if isBusy {
                     ProgressView()
@@ -181,11 +177,6 @@ struct LockControl: View {
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: Tokens.Durations.fast), value: isLocked)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
-        }
         .accessibilityLabel(isLocked ? "Scooter locked" : "Scooter unlocked")
         .accessibilityHint(isLocked ? "Double tap to unlock" : "Double tap to lock")
     }
@@ -216,7 +207,7 @@ struct MetricCard: View {
                 Spacer(minLength: 0)
             }
             Text(value)
-                .font(.system(size: icon == nil ? 36 : Tokens.Fonts.metric, weight: .bold, design: .rounded))
+                .font(.system(size: icon == nil ? 36 : Tokens.Fonts.metric, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(Tokens.Colors.text)
                 .lineLimit(1)

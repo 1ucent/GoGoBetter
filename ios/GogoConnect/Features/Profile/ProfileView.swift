@@ -6,14 +6,13 @@ import GogoKit
 struct ProfileView: View {
     @Environment(ScooterStore.self) private var store
 
-    @State private var showSignIn = false
     @State private var avatarItem: PhotosPickerItem?
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: Tokens.Space.s18) {
                 Text("Profile")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .font(.system(size: 30, weight: .bold))
                     .foregroundStyle(Tokens.Colors.text)
 
                 accountCard
@@ -25,11 +24,6 @@ struct ProfileView: View {
             .padding(.bottom, Tokens.Space.s56 + Tokens.Space.s40)
         }
         .background(AppBackground())
-        .sheet(isPresented: $showSignIn) {
-            SignInView()
-                .presentationDetents([.large])
-                .presentationBackground(.clear)
-        }
         .onChange(of: avatarItem) { _, item in
             guard let item else { return }
             Task {
@@ -63,31 +57,29 @@ struct ProfileView: View {
             .buttonStyle(.plain)
 
             VStack(spacing: Tokens.Space.s4) {
-                Text(store.accountEmail ?? "Not signed in")
+                Text(store.accountEmail ?? "Demo scooter")
                     .font(.system(size: Tokens.Fonts.headline, weight: .semibold))
                     .foregroundStyle(Tokens.Colors.text)
-                Text(store.accountEmail == nil
-                     ? "Sign in to sync the scooter, trips and settings."
-                     : "GOGO account")
+                Text(store.isSignedIn ? "GOGO account" : "No account — simulated scooter")
                     .font(.system(size: Tokens.Fonts.caption))
                     .foregroundStyle(Tokens.Colors.textFaint)
             }
 
             Button {
-                if store.accountEmail == nil {
-                    showSignIn = true
-                } else {
+                if store.isSignedIn {
                     store.signOut()
+                } else {
+                    store.exitDemo()
                 }
             } label: {
-                Text(store.accountEmail == nil ? "Sign in with GOGO account" : "Sign out")
+                Text(store.isSignedIn ? "Sign out" : "Sign in")
                     .font(.system(size: Tokens.Fonts.body, weight: .semibold))
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
                     .background {
-                        Capsule().fill(store.accountEmail == nil ? Tokens.Colors.accent : Tokens.Colors.surfaceStrong)
+                        Capsule().fill(store.isSignedIn ? Tokens.Colors.surfaceStrong : Tokens.Colors.accent)
                     }
-                    .foregroundStyle(store.accountEmail == nil ? Tokens.Colors.bg : Tokens.Colors.text)
+                    .foregroundStyle(store.isSignedIn ? Tokens.Colors.text : Tokens.Colors.bg)
             }
             .buttonStyle(.plain)
         }

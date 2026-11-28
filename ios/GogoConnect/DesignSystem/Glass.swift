@@ -1,26 +1,17 @@
 import SwiftUI
 
-/// Deep night gradient with two soft brand blooms, behind every screen.
+/// AMOLED canvas: true black, no colour blooms. A faint hairline at the top
+/// keeps the status-bar area from feeling like a void.
 struct AppBackground: View {
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
+            Color.black
             LinearGradient(
-                colors: [Tokens.Colors.bg, Tokens.Colors.bgDeep],
+                colors: [Tokens.Colors.surface, .clear],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            RadialGradient(
-                colors: [Tokens.Colors.accent.opacity(0.20), .clear],
-                center: .topTrailing,
-                startRadius: 8,
-                endRadius: 460
-            )
-            RadialGradient(
-                colors: [Tokens.Colors.blue.opacity(0.18), .clear],
-                center: .bottomLeading,
-                startRadius: 8,
-                endRadius: 420
-            )
+            .frame(height: 180)
         }
         .ignoresSafeArea()
     }
@@ -28,10 +19,8 @@ struct AppBackground: View {
 
 /// Liquid Glass surface with a hand-rolled fallback for older SDKs.
 ///
-/// On iOS 26+ this calls the real Liquid Glass API
-/// (`.glassEffect(_:in:)`), including the interactive variant for tappable
-/// surfaces. Everything below iOS 26 gets the closest material approximation so
-/// the layout and spacing stay identical.
+/// On iOS 26+ this calls the real Liquid Glass API (`.glassEffect(_:in:)`),
+/// including the interactive variant for tappable surfaces.
 struct GlassSurface: ViewModifier {
     var tint: Color?
     var cornerRadius: CGFloat = Tokens.Radii.card
@@ -58,6 +47,7 @@ struct GlassSurface: ViewModifier {
                     shape.strokeBorder(Tokens.Colors.stroke.opacity(strokeOpacity), lineWidth: 1)
                 }
                 .clipShape(shape)
+                .shadow(color: Tokens.Colors.shadow, radius: 10, y: 4)
         }
     }
 
@@ -78,7 +68,7 @@ extension View {
     }
 }
 
-/// Thin gradient rule used to separate the dash from the metric grid.
+/// Hairline rule used to separate the dash from the metric grid.
 struct GradientDivider: View {
     var body: some View {
         LinearGradient(
@@ -91,24 +81,3 @@ struct GradientDivider: View {
     }
 }
 
-/// Soft glow used behind the lock control and the scooter hero.
-struct BrandGlow: View {
-    var color: Color = Tokens.Colors.accent
-    var radius: CGFloat = 160
-    var opacity: Double = 0.35
-
-    var body: some View {
-        Circle()
-            .fill(
-                RadialGradient(
-                    colors: [color.opacity(opacity), .clear],
-                    center: .center,
-                    startRadius: 4,
-                    endRadius: radius
-                )
-            )
-            .frame(width: radius * 2, height: radius * 2)
-            .blur(radius: 24)
-            .allowsHitTesting(false)
-    }
-}

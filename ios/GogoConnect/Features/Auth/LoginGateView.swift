@@ -1,8 +1,10 @@
 import SwiftUI
+import GogoKit
 
-struct SignInView: View {
+/// Full-screen sign-in. The app opens here until there is a session or the user
+/// chooses the demo scooter.
+struct LoginGateView: View {
     @Environment(ScooterStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
 
     @State private var email = ""
     @State private var password = ""
@@ -14,17 +16,19 @@ struct SignInView: View {
         ZStack {
             AppBackground()
 
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: Tokens.Space.s20) {
-                    VStack(alignment: .leading, spacing: Tokens.Space.s6) {
-                        Text("Sign in")
-                            .font(.system(size: 30, weight: .bold, design: .rounded))
+            GeometryReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: Tokens.Space.s24) {
+                    VStack(alignment: .leading, spacing: Tokens.Space.s8) {
+                        Text("GoGoBetter")
+                            .font(.system(size: 34, weight: .bold))
                             .foregroundStyle(Tokens.Colors.text)
-                        Text("Use your GOGO account to load your scooter, its settings and its history.")
+                        Text("Sign in with your GOGO account to load your scooter, its settings and its history.")
                             .font(.system(size: Tokens.Fonts.body))
                             .foregroundStyle(Tokens.Colors.textDim)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.top, Tokens.Space.s16)
+                    .padding(.top, Tokens.Space.s40)
 
                     VStack(spacing: Tokens.Space.s12) {
                         field(title: "Email", icon: "email") {
@@ -64,12 +68,13 @@ struct SignInView: View {
                         Text(errorMessage)
                             .font(.system(size: Tokens.Fonts.caption))
                             .foregroundStyle(Tokens.Colors.red)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     Button {
                         Task { await signIn() }
                     } label: {
-                        HStack {
+                        HStack(spacing: Tokens.Space.s8) {
                             if isWorking {
                                 ProgressView().tint(Tokens.Colors.bg)
                             } else {
@@ -85,23 +90,28 @@ struct SignInView: View {
                     .buttonStyle(.plain)
                     .disabled(isWorking)
 
-                    Text("Email sign-in only. SMS codes in the vendor app require an 11-digit China mobile number and are out of scope for this build.")
+                    Button {
+                        Task { await store.useDemoScooter() }
+                    } label: {
+                        Text("Use a demo scooter")
+                            .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .background(Capsule().fill(Tokens.Colors.surface))
+                            .overlay(Capsule().strokeBorder(Tokens.Colors.stroke, lineWidth: 1))
+                            .foregroundStyle(Tokens.Colors.text)
+                    }
+                    .buttonStyle(.plain)
+
+                    Text("Email sign-in only. The demo scooter runs the whole dashboard on simulated data — no account needed.")
                         .font(.system(size: Tokens.Fonts.micro))
                         .foregroundStyle(Tokens.Colors.textFaint)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, Tokens.Space.s20)
-                .padding(.bottom, Tokens.Space.s24)
-            }
-
-            VStack {
-                HStack {
-                    Spacer()
-                    Button("Close") { dismiss() }
-                        .font(.system(size: Tokens.Fonts.body, weight: .semibold))
-                        .foregroundStyle(Tokens.Colors.textDim)
+                .padding(.vertical, Tokens.Space.s24)
+                .frame(minHeight: proxy.size.height, alignment: .center)
                 }
-                .padding(Tokens.Space.s20)
-                Spacer()
             }
         }
         .onAppear {
@@ -136,7 +146,6 @@ struct SignInView: View {
         defer { isWorking = false }
         do {
             try await store.signIn(email: email, password: password)
-            dismiss()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -144,6 +153,5 @@ struct SignInView: View {
 }
 
 #Preview {
-    SignInView().environment(ScooterStore())
+    LoginGateView().environment(ScooterStore())
 }
-

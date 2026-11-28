@@ -1,24 +1,24 @@
 /* GENERATED FILE - do not edit.
    Source: design/tokens.json via design/gen-tokens.ps1 */
 :root {
-  --color-bg: #010B20;
-  --color-bgDeep: #00060F;
-  --color-surface: #FFFFFF0F;
-  --color-surfaceStrong: #FFFFFF1F;
-  --color-stroke: #FFFFFF26;
-  --color-strokeSoft: #FFFFFF12;
+  --color-bg: #000000;
+  --color-bgDeep: #000000;
+  --color-surface: #FFFFFF0A;
+  --color-surfaceStrong: #FFFFFF14;
+  --color-stroke: #FFFFFF1F;
+  --color-strokeSoft: #FFFFFF0F;
   --color-text: #FFFFFF;
-  --color-textDim: #B0B1B6;
-  --color-textFaint: #7A808A;
-  --color-accent: #00FFF1;
-  --color-accentSoft: #58E5FB;
-  --color-blue: #3A9CF5;
-  --color-blueDeep: #002060;
-  --color-green: #44DB5E;
-  --color-yellow: #FFB007;
-  --color-red: #EF4C5C;
-  --color-grey: #737373;
-  --color-shadow: #000000B3;
+  --color-textDim: #9A9AA2;
+  --color-textFaint: #6C6C74;
+  --color-accent: #4C8DFF;
+  --color-accentSoft: #8FB6FF;
+  --color-blue: #4C8DFF;
+  --color-blueDeep: #0B1A33;
+  --color-green: #3CCB7F;
+  --color-yellow: #E0B155;
+  --color-red: #E9606B;
+  --color-grey: #5E5E66;
+  --color-shadow: #000000CC;
   --radius-pill: 999px;
   --radius-card: 24px;
   --radius-large: 32px;

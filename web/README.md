@@ -1,4 +1,4 @@
-# web/ — localhost preview (translation of the SwiftUI UI)
+# web/ — GoGoBetter preview (translation of the SwiftUI UI)
 
 Not a mockup: this is a structural translation of the SwiftUI view tree, so what you see here is
 what the iOS app renders. Colours, radii, spacing, font sizes and durations all come from

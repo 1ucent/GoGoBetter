@@ -63,7 +63,7 @@ struct SettingsView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s4) {
             Text("Settings")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(.system(size: 30, weight: .bold))
                 .foregroundStyle(Tokens.Colors.text)
             Text(store.isConnected ? "Connected to \(store.snapshot.name)" : "Not connected")
                 .font(.system(size: Tokens.Fonts.caption))
@@ -241,7 +241,9 @@ struct SettingsView: View {
             Text(title)
                 .font(.system(size: Tokens.Fonts.body, weight: .medium))
                 .foregroundStyle(Tokens.Colors.text)
+                .lineLimit(1)
         }
+        .fixedSize(horizontal: true, vertical: false)
     }
 }
 

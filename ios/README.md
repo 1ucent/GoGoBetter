@@ -1,4 +1,4 @@
-# ios/ — GOGO Connect (SwiftUI, lock-first redesign)
+# ios/ — GoGoBetter (SwiftUI, lock-first, AMOLED)
 
 Native SwiftUI app targeting iOS 18+ (built with the **iOS 26 SDK** so the Liquid Glass API is
 available; the UI falls back to a material approximation below iOS 26).
@@ -138,6 +138,12 @@ Pairing is persisted by `CBPeripheral.identifier` (`gogo.pairedPeripheral`), tra
 
 ## Notes
 
+* **GoGoBetter** is the app's display name (`PRODUCT_NAME`), bundle id `com.gogobetter.app`.
+* **AMOLED**: `color.bg` is `#000000`, there are no radial glows or pulsing rings, the accent is a
+  calm `#4C8DFF`, and type uses the default SF design (no rounded "gamey" numerals).
+* **Login gate**: `RootView` shows `LoginGateView` while `store.needsLogin` (no session and not in
+  demo mode). Demo choice is persisted (`gogo.demo`), so a demo user never sees the gate again until
+  they tap "Sign in" in Profile.
 * `Resources/scooter-hero.png` is the vendor's render, extracted from the APK. Fine for a private
   build; replace it with your own artwork before shipping to the App Store.
 * `Info.plist` already contains `NSBluetoothAlwaysUsageDescription`, the photo-library string and

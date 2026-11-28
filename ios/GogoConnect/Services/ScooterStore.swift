@@ -38,6 +38,11 @@ final class ScooterStore {
     private(set) var isSigningIn = false
     var isSignedIn: Bool { sessionToken != nil }
 
+    /// Demo mode: dashboard + controls on simulated data, no account.
+    private(set) var isDemoMode = false
+    /// The gate is shown until the user signs in or picks the demo scooter.
+    var needsLogin: Bool { !isSignedIn && !isDemoMode }
+
     // MARK: Pairing / transport
 
     /// True when the dashboard is driving a real CoreBluetooth link.
@@ -52,6 +57,7 @@ final class ScooterStore {
         self.auth = auth
         self.sessionToken = Keychain.readToken()
         self.accountEmail = defaults.string(forKey: "gogo.accountEmail")
+        self.isDemoMode = defaults.bool(forKey: "gogo.demo")
         if let saved = defaults.string(forKey: "gogo.unit"), let value = UnitSystem(rawValue: saved) {
             unit = value
         }
@@ -103,12 +109,18 @@ final class ScooterStore {
 
     func start() async {
         await restoreSession()
+        guard !needsLogin else { return }
+
         if let injectedLink {
             attach(injectedLink)
             await injectedLink.connect()
             try? await injectedLink.send(.firmware)
             await injectedLink.requestGroup(2)
             await injectedLink.requestGroup(1)
+            return
+        }
+        if isDemoMode {
+            await connectDemo()
             return
         }
         if defaults.string(forKey: "gogo.linkMode") == "bluetooth",
@@ -158,6 +170,21 @@ final class ScooterStore {
 
     // MARK: Account
 
+    /// Demo mode: everything works on simulated data, no account required.
+    func useDemoScooter() async {
+        isDemoMode = true
+        defaults.set(true, forKey: "gogo.demo")
+        await connectDemo()
+        show("Demo scooter ready")
+    }
+
+    /// Leaves demo mode and returns to the sign-in gate.
+    func exitDemo() {
+        isDemoMode = false
+        defaults.set(false, forKey: "gogo.demo")
+        stop()
+    }
+
     /// Signs in, keeps the bearer token in the Keychain, then pulls the profile
     /// and the bound scooters (the list carries the MAC needed for v1 frames).
     func signIn(email: String, password: String) async throws {
@@ -169,16 +196,27 @@ final class ScooterStore {
         Keychain.saveToken(session.token)
         accountEmail = session.email
         defaults.set(session.email, forKey: "gogo.accountEmail")
+        isDemoMode = false
+        defaults.set(false, forKey: "gogo.demo")
         show("Signed in as \(session.email)")
 
         await loadAccountData(token: session.token)
+        if let saved = defaults.string(forKey: "gogo.pairedPeripheral"),
+           let identifier = UUID(uuidString: saved) {
+            await connectBluetooth(identifier: identifier)
+        } else {
+            await connectDemo()
+        }
     }
 
     func signOut() {
         sessionToken = nil
         Keychain.deleteToken()
         accountEmail = nil
+        isDemoMode = false
+        defaults.set(false, forKey: "gogo.demo")
         defaults.removeObject(forKey: "gogo.accountEmail")
+        stop()
         show("Signed out")
     }
 

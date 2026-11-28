@@ -3,7 +3,7 @@ import Security
 
 /// Tiny Keychain wrapper for the bearer token (never UserDefaults).
 enum Keychain {
-    private static let service = "com.gogoconnect.app"
+    private static let service = "com.gogobetter.app"
     private static let tokenAccount = "session.token"
 
     static func saveToken(_ token: String) {

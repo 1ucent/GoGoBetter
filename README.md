@@ -1,4 +1,4 @@
-# GOGO Connect 1.1.5 — Reverse Engineering Pack
+# GOGO Connect 1.1.5 — RE pack + GoGoBetter app
 
 Static analysis of the **GOGO Connect** Android app (`com.dt.smart.gogo`, versionName `1.1.5`,
 versionCode `20261008`, flavor `prod`) and everything needed to talk to the scooter over BLE,

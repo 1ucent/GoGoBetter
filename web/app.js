@@ -23,7 +23,9 @@ const state = {
   email: null,
   scooterImage: null,
   profileImage: null,
-  transport: 'Demo'
+  transport: 'Demo',
+  signedIn: false,
+  demo: false
 };
 
 /* What the scooter itself has stored - the "device truth" the settings screen
@@ -41,7 +43,9 @@ const STORAGE = {
   regen: 'gogo.regen',
   image: 'gogo.scooterImage',
   profileImage: 'gogo.profileImage',
-  transport: 'gogo.transport'
+  transport: 'gogo.transport',
+  signedIn: 'gogo.signedIn',
+  demo: 'gogo.demo'
 };
 
 const $ = (id) => document.getElementById(id);
@@ -148,13 +152,18 @@ function render() {
   $('info-battery').textContent = `${state.battery} %`;
   $('info-zero').textContent = state.zeroStart ? 'On' : 'Off';
   $('info-regen').textContent = REGEN_TITLE[state.regen];
-  $('profile-email').textContent = state.email || 'Not signed in';
-  $('profile-sub').textContent = state.email
+  $('profile-email').textContent = state.signedIn ? (state.email || 'GOGO account') : 'Demo scooter';
+  $('profile-sub').textContent = state.signedIn
     ? 'GOGO account'
-    : 'Sign in to sync the scooter, trips and settings.';
+    : 'No account — simulated scooter';
   const authBtn = $('auth-btn');
-  authBtn.textContent = state.email ? 'Sign out' : 'Sign in with GOGO account';
-  authBtn.classList.toggle('is-secondary', Boolean(state.email));
+  authBtn.textContent = state.signedIn ? 'Sign out' : 'Sign in';
+  authBtn.classList.toggle('is-secondary', state.signedIn);
+
+  // login gate
+  const gateOpen = !state.signedIn && !state.demo;
+  $('gate').classList.toggle('is-hidden', !gateOpen);
+  $('screen').classList.toggle('is-gated', gateOpen);
 
   // faults
   const list = $('fault-list');
@@ -306,12 +315,55 @@ function pairScooter(name) {
   toast(`Paired ${name}`);
 }
 
-function useDemoScooter() {
-  state.transport = 'Demo';
-  persist(STORAGE.transport, state.transport);
+/** Sign-in gate (mirrors LoginGateView). Simulated in the browser preview. */
+function gateSignIn() {
+  const email = $('gate-email').value.trim();
+  const password = $('gate-password').value;
+  const error = $('gate-error');
+  error.classList.add('is-hidden');
+
+  if (!email.includes('@') || !email.includes('.')) {
+    error.textContent = 'Enter a valid email address.';
+    error.classList.remove('is-hidden');
+    return;
+  }
+  if (!password) {
+    error.textContent = 'Enter your password.';
+    error.classList.remove('is-hidden');
+    return;
+  }
+
+  state.signedIn = true;
+  state.demo = false;
+  state.email = email;
+  persist(STORAGE.signedIn, '1');
+  persist(STORAGE.demo, '0');
+  persist('gogo.accountEmail', email);
+  setTab('home');
   render();
-  closeSheet('pair-scrim');
-  toast('Using the demo scooter');
+  toast(`Signed in as ${email}`);
+}
+
+function useDemoScooter() {
+  state.demo = true;
+  state.signedIn = false;
+  state.transport = 'Demo';
+  persist(STORAGE.demo, '1');
+  persist(STORAGE.signedIn, '0');
+  persist(STORAGE.transport, 'Demo');
+  setTab('home');
+  render();
+  toast('Demo scooter ready');
+}
+
+function signOut() {
+  state.signedIn = false;
+  state.demo = false;
+  state.email = null;
+  persist(STORAGE.signedIn, '0');
+  persist(STORAGE.demo, '0');
+  render();
+  toast('Signed out');
 }
 
 /** Generic image picker: downscales to `maxSide` px and returns a JPEG data URL. */
@@ -379,36 +431,13 @@ function setTab(tab) {
 function openSheet(id) { $(id).classList.remove('is-hidden'); }
 function closeSheet(id) { $(id).classList.add('is-hidden'); }
 
-function signIn() {
-  const email = $('auth-email').value.trim();
-  const password = $('auth-password').value;
-  const error = $('auth-error');
-  error.classList.add('is-hidden');
-
-  if (!email.includes('@') || !email.includes('.')) {
-    error.textContent = 'Enter a valid email address.';
-    error.classList.remove('is-hidden');
-    return;
-  }
-  if (!password) {
-    error.textContent = 'Enter your password.';
-    error.classList.remove('is-hidden');
-    return;
-  }
-
-  const submit = $('auth-submit');
-  submit.disabled = true;
-  submit.textContent = 'Signing in…';
-  setTimeout(() => {
-    submit.disabled = false;
-    submit.textContent = 'Sign in';
-    state.email = email;
-    closeSheet('auth-scrim');
-    render();
-  }, 650);
-}
-
 /* ------------------------------------------------------------------ wire -- */
+
+$('gate-signin').addEventListener('click', gateSignIn);
+$('gate-demo').addEventListener('click', useDemoScooter);
+$('gate-password').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') gateSignIn();
+});
 
 $('lock').addEventListener('click', toggleLock);
 $('gear').addEventListener('click', cycleGear);
@@ -440,28 +469,30 @@ $('sync-row').addEventListener('click', syncFromScooter);
 $('transport-row').addEventListener('click', () => openSheet('pair-scrim'));
 $('pair-close').addEventListener('click', () => closeSheet('pair-scrim'));
 document.querySelectorAll('.pair-device').forEach((node) => {
-  node.addEventListener('click', () => pairScooter(node.dataset.name));
+  node.addEventListener('click', () => {
+    pairScooter(node.dataset.name);
+    closeSheet('pair-scrim');
+  });
 });
-$('use-demo').addEventListener('click', useDemoScooter);
+$('use-demo').addEventListener('click', () => {
+  useDemoScooter();
+  closeSheet('pair-scrim');
+});
 
 $('auth-btn').addEventListener('click', () => {
-  if (state.email) {
-    state.email = null;
-    render();
+  if (state.signedIn) {
+    signOut();
   } else {
-    openSheet('auth-scrim');
+    state.demo = false;
+    persist(STORAGE.demo, '0');
+    render();
   }
-});
-$('auth-close').addEventListener('click', () => closeSheet('auth-scrim'));
-$('auth-submit').addEventListener('click', signIn);
-$('auth-password').addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') signIn();
 });
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     closeSheet('fault-scrim');
-    closeSheet('auth-scrim');
+    closeSheet('pair-scrim');
   }
 });
 
@@ -514,12 +545,18 @@ $('sim-reset').addEventListener('click', () => {
   localStorage.removeItem(STORAGE.image);
   localStorage.removeItem(STORAGE.profileImage);
   localStorage.removeItem(STORAGE.transport);
+  localStorage.removeItem(STORAGE.signedIn);
+  localStorage.removeItem(STORAGE.demo);
+  localStorage.removeItem('gogo.accountEmail');
   device.zeroStart = false;
   device.regen = 1;
   device.unit = 'metric';
   state.scooterImage = null;
   state.profileImage = null;
   state.transport = 'Demo';
+  state.signedIn = false;
+  state.demo = false;
+  state.email = null;
   render();
 });
 
@@ -549,6 +586,10 @@ $('sim-reset').addEventListener('click', () => {
   if (savedProfile) state.profileImage = savedProfile;
   const savedTransport = localStorage.getItem(STORAGE.transport);
   if (savedTransport === 'Bluetooth' || savedTransport === 'Demo') state.transport = savedTransport;
+  state.signedIn = localStorage.getItem(STORAGE.signedIn) === '1';
+  state.demo = localStorage.getItem(STORAGE.demo) === '1';
+  const savedEmail = localStorage.getItem('gogo.accountEmail');
+  if (savedEmail) state.email = savedEmail;
   setTab('home');
   render();
 })();
