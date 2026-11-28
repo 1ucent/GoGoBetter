@@ -15,6 +15,7 @@ final class ScooterStore {
     private(set) var isBusy = false
     private(set) var isCharging = false
     var lastError: String?
+    private(set) var lastConnectionError: String?
 
     // MARK: Preferences
     /// Imperial is the app default (per product spec); the scooter keeps its own
@@ -71,6 +72,19 @@ final class ScooterStore {
             return connection.isConnected ? "Bluetooth" : "Bluetooth (disconnected)"
         }
         return "Not paired"
+    }
+
+    /// Human-readable connection state (Home hint + Settings header).
+    var connectionStatusText: String {
+        switch connection {
+        case .disconnected:
+            if let lastConnectionError { return "Not connected — \(lastConnectionError)" }
+            return "Not connected"
+        case .scanning: return "Scanning for scooter…"
+        case .connecting: return "Connecting…"
+        case .connected: return "Connected to \(snapshot.name)"
+        case .failed(let reason): return "Not connected — \(reason)"
+        }
     }
 
     init(link: ScooterLink? = nil, auth: AuthService = RemoteAuthService()) {
@@ -283,7 +297,13 @@ final class ScooterStore {
     private func attach(_ newLink: ScooterLink) {
         link = newLink
         newLink.onState = { [weak self] state in
-            self?.connection = state
+            guard let self else { return }
+            self.connection = state
+            if case .failed(let reason) = state {
+                self.lastConnectionError = reason
+            } else if state == .connected {
+                self.lastConnectionError = nil
+            }
         }
         newLink.onEvent = { [weak self] event in
             self?.handle(event)
@@ -293,6 +313,7 @@ final class ScooterStore {
     func stop() {
         autoPairTask?.cancel()
         autoPairTask = nil
+        lastConnectionError = nil
         link?.disconnect()
         connection = .disconnected
     }

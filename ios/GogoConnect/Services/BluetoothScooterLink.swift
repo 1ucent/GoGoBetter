@@ -242,22 +242,9 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         }
 
         guard let pending = scanContinuation else { return }
-        guard Self.isScooter(peripheral: peripheral, advertisementData: advertisementData) else { return }
         scanContinuation = nil
         central.stopScan()
         pending.resume(returning: peripheral)
-    }
-
-    /// True when an advertisement plausibly belongs to a GOGO scooter: it
-    /// advertises the FFF0 service, or it has a readable name. The handshake
-    /// rejects anything that is not actually a scooter.
-    private static func isScooter(peripheral: CBPeripheral, advertisementData: [String: Any]) -> Bool {
-        if let services = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID],
-           services.contains(serviceUUID) {
-            return true
-        }
-        if let name = peripheral.name, !name.isEmpty { return true }
-        return false
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {

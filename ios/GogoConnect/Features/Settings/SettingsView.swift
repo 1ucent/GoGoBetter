@@ -69,7 +69,7 @@ struct SettingsView: View {
             Text("Settings")
                 .font(.system(size: 30, weight: .bold))
                 .foregroundStyle(Tokens.Colors.text)
-            Text(store.isConnected ? "Connected to \(store.snapshot.name)" : "Not connected")
+            Text(store.connectionStatusText)
                 .font(.system(size: Tokens.Fonts.caption))
                 .foregroundStyle(store.isConnected ? Tokens.Colors.green : Tokens.Colors.textFaint)
         }

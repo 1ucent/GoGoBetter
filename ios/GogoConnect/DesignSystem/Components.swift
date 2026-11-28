@@ -80,8 +80,10 @@ struct BluetoothBadge: View {
 struct BatteryBadge: View {
     let percent: Int
     var showPercent: Bool = true
+    var connected: Bool = true
 
     private var color: Color {
+        guard connected else { return Tokens.Colors.grey }
         if percent >= 80 { return Tokens.Colors.green }
         if percent >= 20 { return Tokens.Colors.yellow }
         return Tokens.Colors.red
@@ -89,7 +91,7 @@ struct BatteryBadge: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            if showPercent {
+            if connected && showPercent {
                 Text("\(percent)%")
                     .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
                     .monospacedDigit()
@@ -100,14 +102,22 @@ struct BatteryBadge: View {
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 3.5, style: .continuous)
                         .strokeBorder(color.opacity(0.55), lineWidth: 1.2)
+
                     GeometryReader { proxy in
                         RoundedRectangle(cornerRadius: 2, style: .continuous)
                             .fill(color)
                             .frame(
-                                width: max(2, (proxy.size.width - 4) * CGFloat(max(0, min(100, percent))) / 100),
+                                width: connected ? max(2, (proxy.size.width - 4) * CGFloat(max(0, min(100, percent))) / 100) : 0,
                                 height: max(1, proxy.size.height - 4)
                             )
                             .padding(2)
+                    }
+
+                    if !connected {
+                        Capsule()
+                            .fill(Tokens.Colors.grey)
+                            .frame(width: 24, height: 1.6)
+                            .rotationEffect(.degrees(-45))
                     }
                 }
                 .frame(width: 25, height: 13)
@@ -120,7 +130,7 @@ struct BatteryBadge: View {
         .frame(height: Tokens.Sizes.topButton)
         .padding(.horizontal, Tokens.Space.s10)
         .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2)
-        .accessibilityLabel(showPercent ? "Battery \(percent) percent" : "Battery")
+        .accessibilityLabel(connected ? (showPercent ? "Battery \(percent) percent" : "Battery") : "Battery disconnected")
         .fixedSize()
     }
 }

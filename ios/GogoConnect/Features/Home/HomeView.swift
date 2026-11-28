@@ -13,6 +13,9 @@ struct HomeView: View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
                 topBar
+                if !store.isConnected {
+                    connectionHint
+                }
                 hero
                 GradientDivider()
                 metrics
@@ -64,12 +67,24 @@ struct HomeView: View {
             Spacer(minLength: Tokens.Space.s4)
 
             BluetoothBadge(connected: store.isConnected)
-            BatteryBadge(percent: store.batteryPercent, showPercent: store.showBatteryPercent)
+            BatteryBadge(percent: store.batteryPercent, showPercent: store.showBatteryPercent, connected: store.isConnected)
             RangeLabel(text: store.rangeText)
         }
     }
 
     // MARK: Hero
+
+    private var connectionHint: some View {
+        Text(store.connectionStatusText)
+            .font(.system(size: Tokens.Fonts.caption, weight: .medium))
+            .foregroundStyle(Tokens.Colors.textDim)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Tokens.Space.s10)
+            .padding(.horizontal, Tokens.Space.s14)
+            .glassSurface(cornerRadius: Tokens.Radii.chip)
+            .padding(.bottom, Tokens.Space.s4)
+            .multilineTextAlignment(.center)
+    }
 
     private var hero: some View {
         GeometryReader { proxy in
