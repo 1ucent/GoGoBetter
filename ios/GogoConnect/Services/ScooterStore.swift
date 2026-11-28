@@ -42,6 +42,11 @@ final class ScooterStore {
     /// Show the numeric percentage next to the battery icon.
     var showBatteryPercent: Bool = true
 
+    // MARK: Real-world range (A10)
+
+    /// Replace the scooter's own range with the A10 real-world model.
+    var realWorldRangeEnabled: Bool = false
+
     private var link: ScooterLink?
     private var injectedLink: ScooterLink?
     private var pairingLink: BluetoothScooterLink?
@@ -114,6 +119,7 @@ final class ScooterStore {
         if defaults.object(forKey: "gogo.scooterOffsetX") != nil { scooterOffsetX = defaults.double(forKey: "gogo.scooterOffsetX") }
         if defaults.object(forKey: "gogo.scooterOffsetY") != nil { scooterOffsetY = defaults.double(forKey: "gogo.scooterOffsetY") }
         if defaults.object(forKey: "gogo.showBatteryPercent") != nil { showBatteryPercent = defaults.bool(forKey: "gogo.showBatteryPercent") }
+        if defaults.object(forKey: "gogo.realWorldRange") != nil { realWorldRangeEnabled = defaults.bool(forKey: "gogo.realWorldRange") }
     }
 
     /// Where the custom scooter photo is kept (survives relaunches).
@@ -143,7 +149,17 @@ final class ScooterStore {
     var isConnected: Bool { connection.isConnected }
     var batteryPercent: Int { snapshot.batteryPercent }
     var isLocked: Bool { snapshot.isLocked }
-    var rangeText: String { unit.formattedDistance(kilometers: snapshot.rangeKilometers) }
+    var rangeText: String {
+        if realWorldRangeEnabled && isConnected {
+            return String(format: "%.1f mi", a10Estimate.miles)
+        }
+        return unit.formattedDistance(kilometers: snapshot.rangeKilometers)
+    }
+
+    /// Live A10 range estimate (miles) for the current battery + gear.
+    var a10Estimate: A10RangeEstimator.Estimate {
+        A10RangeEstimator.estimate(batteryPercent: Double(batteryPercent), gear: snapshot.gear)
+    }
     var odometerText: String { unit.formattedDistance(kilometers: snapshot.odometerKilometers) }
     var rideTimeText: String { unit.formattedRideTime(seconds: snapshot.rideTimeSeconds) }
 
@@ -189,6 +205,9 @@ final class ScooterStore {
             defaults.removeObject(forKey: "gogo.pairedMAC")
         }
     }
+
+    /// MAC used for v1 framing (from the account or entered by the user).
+    var pairedMAC: String? { defaults.string(forKey: "gogo.pairedMAC") }
 
     // MARK: Account
 
@@ -537,6 +556,13 @@ final class ScooterStore {
     func setShowBatteryPercent(_ show: Bool) {
         showBatteryPercent = show
         defaults.set(show, forKey: "gogo.showBatteryPercent")
+    }
+
+    // MARK: Real-world range (A10)
+
+    func setRealWorldRange(_ enabled: Bool) {
+        realWorldRangeEnabled = enabled
+        defaults.set(enabled, forKey: "gogo.realWorldRange")
     }
 
     // MARK: Toast

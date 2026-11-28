@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var nameDraft = ""
     @State private var photoItem: PhotosPickerItem?
     @State private var showPairing = false
+    @State private var macDraft = ""
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -28,6 +29,10 @@ struct SettingsView: View {
                     regenRow
                 }
 
+                section("Range") {
+                    realRangeRow
+                }
+
                 section("App") {
                     unitRow
                     rowDivider
@@ -42,6 +47,10 @@ struct SettingsView: View {
                     syncRow
                 }
 
+                section("Advanced") {
+                    macRow
+                }
+
                 Text("Changes are written to the scooter over Bluetooth (zero start, regenerative mode, units) or saved on this iPhone (name, photo). Values are read back from the controller every time it connects.")
                     .font(.system(size: Tokens.Fonts.caption))
                     .foregroundStyle(Tokens.Colors.textFaint)
@@ -53,7 +62,10 @@ struct SettingsView: View {
             .padding(.bottom, Tokens.Space.s56 + Tokens.Space.s40)
         }
         .background(AppBackground())
-        .onAppear { nameDraft = store.snapshot.name }
+        .onAppear {
+            nameDraft = store.snapshot.name
+            macDraft = store.pairedMAC ?? ""
+        }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {
@@ -210,6 +222,66 @@ struct SettingsView: View {
             ))
             .labelsHidden()
             .tint(Tokens.Colors.accent)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var realRangeRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s12) {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "route", title: "Real-world range (A10)")
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { store.realWorldRangeEnabled },
+                    set: { store.setRealWorldRange($0) }
+                ))
+                .labelsHidden()
+                .tint(Tokens.Colors.accent)
+            }
+
+            if store.realWorldRangeEnabled {
+                VStack(alignment: .leading, spacing: Tokens.Space.s4) {
+                    Text(String(format: "≈ %.1f mi remaining", store.a10Estimate.miles))
+                        .font(.system(size: Tokens.Fonts.headline, weight: .semibold))
+                        .foregroundStyle(Tokens.Colors.text)
+                    Text(
+                        "\(store.a10Estimate.modeLabel) · \(String(format: "%.1f", store.a10Estimate.topSpeedMPH)) mph top speed"
+                        + (store.a10Estimate.lowBatteryWarning ? " · low battery" : "")
+                    )
+                    .font(.system(size: Tokens.Fonts.caption))
+                    .foregroundStyle(store.a10Estimate.lowBatteryWarning ? Tokens.Colors.yellow : Tokens.Colors.textDim)
+                }
+            }
+
+            Text("Only accurate for Phantomgogo A10 scooters (36 V · 10.4 Ah · 400 W, 264 lb rider, flat ground). Other models will read wrong.")
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var macRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s8) {
+            rowLabel(icon: "dialpad", title: "Scooter MAC address")
+            TextField("AA:BB:CC:DD:EE:FF", text: Binding(
+                get: { macDraft },
+                set: { value in
+                    macDraft = value
+                    if value.isEmpty || value.filter({ $0 == ":" }).count == 5 {
+                        store.setPairedMAC(value)
+                    }
+                }
+            ))
+            .font(.system(size: Tokens.Fonts.body, design: .monospaced))
+            .textInputAutocapitalization(.characters)
+            .autocorrectionDisabled()
+            .foregroundStyle(Tokens.Colors.text)
+
+            Text("Encrypted (v1) scooters need the Bluetooth address — iOS can't read it, so grab it from nRF Connect and paste it here. Leave blank for plain (v0) scooters.")
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Tokens.Space.s14)
     }
