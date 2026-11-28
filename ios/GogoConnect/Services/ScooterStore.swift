@@ -190,7 +190,14 @@ final class ScooterStore {
         }
         let mac = defaults.string(forKey: "gogo.pairedMAC")
         let advertisedName = defaults.string(forKey: "gogo.scooterBluetoothName")
-        let bluetooth = BluetoothScooterLink(identifier: identifier, mac: mac, targetName: advertisedName)
+        let bluetooth = BluetoothScooterLink(
+            identifier: identifier,
+            mac: mac,
+            targetName: advertisedName,
+            serviceUUID: defaults.string(forKey: "gogo.bleServiceUUID"),
+            notifyUUID: defaults.string(forKey: "gogo.bleNotifyUUID"),
+            writeUUID: defaults.string(forKey: "gogo.bleWriteUUID")
+        )
         bluetooth.onResolved = { [weak self] resolved in
             self?.defaults.set(resolved.uuidString, forKey: "gogo.pairedPeripheral")
         }
@@ -219,6 +226,24 @@ final class ScooterStore {
             defaults.removeObject(forKey: "gogo.scooterBluetoothName")
         } else {
             defaults.set(trimmed, forKey: "gogo.scooterBluetoothName")
+        }
+    }
+
+    /// Optional per-model GATT UUIDs (the vendor's `BleUUID`); nil = auto-detect.
+    var bleServiceUUID: String? { defaults.string(forKey: "gogo.bleServiceUUID") }
+    var bleNotifyUUID: String? { defaults.string(forKey: "gogo.bleNotifyUUID") }
+    var bleWriteUUID: String? { defaults.string(forKey: "gogo.bleWriteUUID") }
+
+    func setBLEServiceUUID(_ value: String?) { saveOptional(value, key: "gogo.bleServiceUUID") }
+    func setBLENotifyUUID(_ value: String?) { saveOptional(value, key: "gogo.bleNotifyUUID") }
+    func setBLEWriteUUID(_ value: String?) { saveOptional(value, key: "gogo.bleWriteUUID") }
+
+    private func saveOptional(_ value: String?, key: String) {
+        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set(trimmed, forKey: key)
         }
     }
 

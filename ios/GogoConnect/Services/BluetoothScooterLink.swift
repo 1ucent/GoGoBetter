@@ -30,6 +30,9 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     private let targetIdentifier: UUID?
     private let mac: String?
     private let targetName: String?
+    private let explicitServiceUUID: CBUUID?
+    private let explicitNotifyUUID: CBUUID?
+    private let explicitWriteUUID: CBUUID?
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
     private var notifyCharacteristic: CBCharacteristic?
@@ -48,11 +51,27 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     private var notifyContinuation: CheckedContinuation<Void, Error>?
     private var pairingScan = false
 
-    init(identifier: UUID?, mac: String?, targetName: String? = nil) {
+    init(
+        identifier: UUID?,
+        mac: String?,
+        targetName: String? = nil,
+        serviceUUID: String? = nil,
+        notifyUUID: String? = nil,
+        writeUUID: String? = nil
+    ) {
         self.targetIdentifier = identifier
         self.mac = mac
         self.targetName = targetName
+        self.explicitServiceUUID = Self.uuid(from: serviceUUID)
+        self.explicitNotifyUUID = Self.uuid(from: notifyUUID)
+        self.explicitWriteUUID = Self.uuid(from: writeUUID)
         super.init()
+    }
+
+    private static func uuid(from string: String?) -> CBUUID? {
+        guard let string else { return nil }
+        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : CBUUID(string: trimmed)
     }
 
     // MARK: ScooterLink
@@ -196,8 +215,12 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
 
         try await withCheckedThrowingContinuation { continuation in
             serviceContinuation = continuation
-            // Discover every service: the scooter is not guaranteed to use FFF0.
-            peripheral.discoverServices(nil)
+            if let explicitServiceUUID {
+                peripheral.discoverServices([explicitServiceUUID])
+            } else {
+                // Discover every service: the scooter is not guaranteed to use FFF0.
+                peripheral.discoverServices(nil)
+            }
         }
     }
 
@@ -269,23 +292,19 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
 
     /// When the user gave the scooter's advertised name, only connect to a
     /// peripheral whose name matches (case-insensitive; exact or contained).
-    /// Names the vendor app accepts as a GOGO scooter (`BleSearchVM.findDevice`).
-    private static let scooterNamePrefixes = ["lq-", "hi-", "megawheels-"]
-
     private func matchesTargetName(_ name: String) -> Bool {
-        let reported = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !reported.isEmpty, reported != "unknown scooter" else { return false }
+        let reported = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !reported.isEmpty, reported.lowercased() != "unknown scooter" else { return false }
 
-        let target = (targetName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if !target.isEmpty, reported == target || reported.contains(target) {
-            return true
+        if let targetName, !targetName.isEmpty {
+            let target = targetName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if reported.lowercased() == target || reported.lowercased().contains(target) {
+                return true
+            }
         }
-        // Strong signal: the vendor app only pairs devices with these name prefixes.
-        if Self.scooterNamePrefixes.contains(where: { reported.contains($0) }) {
-            return true
-        }
-        // No explicit target name — keep the permissive fallback.
-        return target.isEmpty
+        // The vendor app only pairs scooters whose advertised name contains
+        // `LQ-`, `Hi-` or `megawheels-`.
+        return ScooterName.isGogoScooter(reported)
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
@@ -350,9 +369,9 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         servicesProbed += 1
 
         if error == nil, let characteristics = service.characteristics {
-            let preferred = service.uuid == Self.serviceUUID
-            let notify = characteristics.first(where: { Self.isNotifiable($0) })
-            let writable = characteristics.first(where: { Self.isWritable($0) })
+            let preferred = explicitServiceUUID.map { $0 == service.uuid } ?? (service.uuid == Self.serviceUUID)
+            let notify = characteristics.first(where: { matchesNotify($0) })
+            let writable = characteristics.first(where: { matchesWrite($0) })
 
             if anyNotifyCharacteristic == nil { anyNotifyCharacteristic = notify }
             if anyWriteCharacteristic == nil { anyWriteCharacteristic = writable }
@@ -395,6 +414,18 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
 
     private static func isWritable(_ characteristic: CBCharacteristic) -> Bool {
         characteristic.properties.contains(.writeWithoutResponse) || characteristic.properties.contains(.write)
+    }
+
+    /// Honours an explicit notify UUID when the user supplied the model's
+    /// `BleUUID` mapping; otherwise falls back to the characteristic properties.
+    private func matchesNotify(_ characteristic: CBCharacteristic) -> Bool {
+        if let explicitNotifyUUID { return characteristic.uuid == explicitNotifyUUID }
+        return Self.isNotifiable(characteristic)
+    }
+
+    private func matchesWrite(_ characteristic: CBCharacteristic) -> Bool {
+        if let explicitWriteUUID { return characteristic.uuid == explicitWriteUUID }
+        return Self.isWritable(characteristic)
     }
 
     func peripheral(

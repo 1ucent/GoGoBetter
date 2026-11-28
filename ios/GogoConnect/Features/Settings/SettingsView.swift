@@ -10,6 +10,9 @@ struct SettingsView: View {
     @State private var showPairing = false
     @State private var macDraft = ""
     @State private var deviceNameDraft = ""
+    @State private var serviceUUIDDraft = ""
+    @State private var notifyUUIDDraft = ""
+    @State private var writeUUIDDraft = ""
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -52,6 +55,8 @@ struct SettingsView: View {
                     deviceNameRow
                     rowDivider
                     macRow
+                    rowDivider
+                    uuidRow
                 }
 
                 Text("Changes are written to the scooter over Bluetooth (zero start, regenerative mode, units) or saved on this iPhone (name, photo). Values are read back from the controller every time it connects.")
@@ -69,6 +74,9 @@ struct SettingsView: View {
             nameDraft = store.snapshot.name
             macDraft = store.pairedMAC ?? ""
             deviceNameDraft = store.scooterBluetoothName ?? ""
+            serviceUUIDDraft = store.bleServiceUUID ?? ""
+            notifyUUIDDraft = store.bleNotifyUUID ?? ""
+            writeUUIDDraft = store.bleWriteUUID ?? ""
         }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
@@ -310,6 +318,40 @@ struct SettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Tokens.Space.s14)
+    }
+
+    private var uuidRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s10) {
+            rowLabel(icon: "settings_input_component", title: "Custom GATT UUIDs")
+            uuidField("Service", text: $serviceUUIDDraft, save: store.setBLEServiceUUID)
+            uuidField("Notify", text: $notifyUUIDDraft, save: store.setBLENotifyUUID)
+            uuidField("Write", text: $writeUUIDDraft, save: store.setBLEWriteUUID)
+            Text("Optional. Only if auto-detection picks the wrong service — copy the service, notify and write UUIDs from nRF Connect.")
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private func uuidField(_ label: String, text: Binding<String>, save: @escaping (String?) -> Void) -> some View {
+        HStack(spacing: Tokens.Space.s10) {
+            Text(label)
+                .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .frame(width: 56, alignment: .leading)
+            TextField("0000FFF0-0000-1000-8000-00805F9B34FB", text: Binding(
+                get: { text.wrappedValue },
+                set: { value in
+                    text.wrappedValue = value
+                    save(value)
+                }
+            ))
+            .font(.system(size: Tokens.Fonts.caption, design: .monospaced))
+            .textInputAutocapitalization(.characters)
+            .autocorrectionDisabled()
+            .foregroundStyle(Tokens.Colors.text)
+        }
     }
 
     private var layoutResetRow: some View {
