@@ -144,8 +144,14 @@ public final class ScooterSession {
             decoder.setSession(version: 1, key: sessionKey)
             if let reply = try? await request(.version, expect: .versionReply, timeout: 1.5) {
                 protocolVersion = reply.count >= 2 ? (Int(reply[0]) << 8) | Int(reply[1]) : 0
+                versionAnswered = true
                 decoder.setSession(version: protocolVersion, key: sessionKey)
             }
+        }
+
+        if !versionAnswered, mac == nil {
+            // Silence on v0 and no MAC to try v1 framing — this scooter needs it.
+            throw ScooterError.missingMAC
         }
 
         var round = 1

@@ -186,7 +186,7 @@ public enum ScooterError: LocalizedError, Equatable {
         case .timedOut(let command):
             return String(format: "No reply to command 0x%02X.", command)
         case .missingMAC:
-            return "This scooter uses the encrypted protocol, which needs its Bluetooth address from your GOGO account. Sign in first, or pair it from the account's scooter list."
+            return "This scooter uses encrypted (v1) framing, but its Bluetooth address wasn't available. The app reads the address from the scooter's advertisement — keep the scooter awake and nearby, or enter it under Settings → Advanced → Scooter MAC address."
         case .bluetoothUnavailable(let why):
             return "Bluetooth is unavailable: \(why)"
         case .peripheralNotFound:

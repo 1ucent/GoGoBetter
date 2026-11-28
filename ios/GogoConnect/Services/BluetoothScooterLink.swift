@@ -13,6 +13,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
         let id: UUID
         let name: String
         let rssi: Int
+        var mac: String? = nil
     }
 
     // GATT profile (see docs/01-BLE-PROTOCOL.md)
@@ -176,7 +177,9 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
         guard let central else {
             throw ScooterError.bluetoothUnavailable("no central manager")
         }
-        if let targetIdentifier,
+        // Use the known peripheral only when we already have its MAC (v1 framing
+        // needs it); otherwise scan so we can read the MAC from the advertisement.
+        if let targetIdentifier, mac != nil,
            let known = central.retrievePeripherals(withIdentifiers: [targetIdentifier]).first {
             return known
         }
@@ -286,12 +289,18 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         }
 
         if pairingScan {
-            onDiscovered?(Discovered(id: peripheral.identifier, name: name, rssi: RSSI.intValue))
+            onDiscovered?(Discovered(
+                id: peripheral.identifier,
+                name: name,
+                rssi: RSSI.intValue,
+                mac: Self.macFromAdvertisement(advertisementData)
+            ))
             return
         }
 
         guard let pending = scanContinuation else { return }
-        guard matchesTargetName(name) else { return }
+        let matchesIdentifier = targetIdentifier.map { $0 == peripheral.identifier } ?? false
+        guard matchesIdentifier || matchesTargetName(name) else { return }
         scanContinuation = nil
         central.stopScan()
         pending.resume(returning: peripheral)

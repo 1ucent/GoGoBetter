@@ -182,13 +182,16 @@ final class ScooterStore {
     }
 
     /// Real CoreBluetooth transport.
-    func connectBluetooth(identifier: UUID?) async {
+    func connectBluetooth(identifier: UUID?, mac suppliedMAC: String? = nil) async {
         link?.disconnect()
         usesBluetooth = true
         if let identifier {
             defaults.set(identifier.uuidString, forKey: "gogo.pairedPeripheral")
         }
-        let mac = defaults.string(forKey: "gogo.pairedMAC")
+        if let suppliedMAC, !suppliedMAC.isEmpty {
+            setPairedMAC(suppliedMAC)
+        }
+        let mac = suppliedMAC ?? defaults.string(forKey: "gogo.pairedMAC")
         let advertisedName = defaults.string(forKey: "gogo.scooterBluetoothName")
         let bluetooth = BluetoothScooterLink(
             identifier: identifier,
@@ -350,7 +353,7 @@ final class ScooterStore {
 
     func pair(with scooter: BluetoothScooterLink.Discovered) async {
         stopPairingScan()
-        await connectBluetooth(identifier: scooter.id)
+        await connectBluetooth(identifier: scooter.id, mac: scooter.mac)
     }
 
     func unpair() {
