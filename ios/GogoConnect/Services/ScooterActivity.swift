@@ -1,6 +1,7 @@
 import ActivityKit
 import AppIntents
 import SwiftUI
+import WidgetKit
 import GogoKit
 
 // MARK: - Live Activity attributes
