@@ -139,7 +139,8 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
     /// Evenly spaced coordinates along the route polyline.
     static func sample(_ polyline: MKPolyline, count: Int) -> [CLLocationCoordinate2D] {
         let total = polyline.pointCount
-        guard total > 0, let raw = polyline.points() else { return [] }
+        guard total > 0 else { return [] }
+        let raw = polyline.points()
         let target = max(2, min(count, total))
         var result: [CLLocationCoordinate2D] = []
         for i in 0..<target {
