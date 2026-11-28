@@ -65,21 +65,6 @@ struct PairScooterView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 0)
-
-                Button {
-                    Task {
-                        await store.connectDemo()
-                        dismiss()
-                    }
-                } label: {
-                    Text("Use the demo scooter")
-                        .font(.system(size: Tokens.Fonts.body, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .background(Capsule().fill(Tokens.Colors.surfaceStrong))
-                        .foregroundStyle(Tokens.Colors.text)
-                }
-                .buttonStyle(.plain)
             }
             .padding(Tokens.Space.s20)
         }

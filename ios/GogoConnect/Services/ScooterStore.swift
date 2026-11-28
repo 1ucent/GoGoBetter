@@ -24,6 +24,23 @@ final class ScooterStore {
     var scooterImageData: Data?
     var profileImageData: Data?
 
+    // MARK: Dashboard layout customization
+
+    /// Normalized (0…1) position of the lock control inside the hero.
+    var lockX: Double = 0.62
+    var lockY: Double = 0.50
+    var lockScale: Double = 1.0
+
+    /// Scooter image transform: scale multiplier + offset in points.
+    var scooterScale: Double = 1.0
+    var scooterOffsetX: Double = 0
+    var scooterOffsetY: Double = 0
+
+    // MARK: Battery override
+
+    /// User-selected battery percentage; -1 means "follow the live value".
+    var batteryOverride: Int = -1
+
     private var link: ScooterLink?
     private var injectedLink: ScooterLink?
     private var pairingLink: BluetoothScooterLink?
@@ -38,10 +55,8 @@ final class ScooterStore {
     private(set) var isSigningIn = false
     var isSignedIn: Bool { sessionToken != nil }
 
-    /// Demo mode: dashboard + controls on simulated data, no account.
-    private(set) var isDemoMode = false
-    /// The gate is shown until the user signs in or picks the demo scooter.
-    var needsLogin: Bool { !isSignedIn && !isDemoMode }
+    /// The gate is shown until the user signs in.
+    var needsLogin: Bool { !isSignedIn }
 
     // MARK: Pairing / transport
 
@@ -50,14 +65,18 @@ final class ScooterStore {
     private(set) var discovered: [BluetoothScooterLink.Discovered] = []
     private(set) var isScanningForPairing = false
 
-    var transportLabel: String { usesBluetooth ? "Bluetooth" : "Demo" }
+    var transportLabel: String {
+        if usesBluetooth {
+            return connection.isConnected ? "Bluetooth" : "Bluetooth (disconnected)"
+        }
+        return "Not paired"
+    }
 
     init(link: ScooterLink? = nil, auth: AuthService = RemoteAuthService()) {
         self.injectedLink = link
         self.auth = auth
         self.sessionToken = Keychain.readToken()
         self.accountEmail = defaults.string(forKey: "gogo.accountEmail")
-        self.isDemoMode = defaults.bool(forKey: "gogo.demo")
         if let saved = defaults.string(forKey: "gogo.unit"), let value = UnitSystem(rawValue: saved) {
             unit = value
         }
@@ -72,6 +91,14 @@ final class ScooterStore {
         }
         scooterImageData = try? Data(contentsOf: Self.imageURL)
         profileImageData = try? Data(contentsOf: Self.profileImageURL)
+
+        if defaults.object(forKey: "gogo.lockX") != nil { lockX = defaults.double(forKey: "gogo.lockX") }
+        if defaults.object(forKey: "gogo.lockY") != nil { lockY = defaults.double(forKey: "gogo.lockY") }
+        if defaults.object(forKey: "gogo.lockScale") != nil { lockScale = defaults.double(forKey: "gogo.lockScale") }
+        if defaults.object(forKey: "gogo.scooterScale") != nil { scooterScale = defaults.double(forKey: "gogo.scooterScale") }
+        if defaults.object(forKey: "gogo.scooterOffsetX") != nil { scooterOffsetX = defaults.double(forKey: "gogo.scooterOffsetX") }
+        if defaults.object(forKey: "gogo.scooterOffsetY") != nil { scooterOffsetY = defaults.double(forKey: "gogo.scooterOffsetY") }
+        if defaults.object(forKey: "gogo.batteryOverride") != nil { batteryOverride = defaults.integer(forKey: "gogo.batteryOverride") }
     }
 
     /// Where the custom scooter photo is kept (survives relaunches).
@@ -99,7 +126,9 @@ final class ScooterStore {
     // MARK: Derived values
 
     var isConnected: Bool { connection.isConnected }
-    var batteryPercent: Int { snapshot.batteryPercent }
+    var batteryPercent: Int {
+        batteryOverride >= 0 ? min(100, max(0, batteryOverride)) : snapshot.batteryPercent
+    }
     var isLocked: Bool { snapshot.isLocked }
     var rangeText: String { unit.formattedDistance(kilometers: snapshot.rangeKilometers) }
     var odometerText: String { unit.formattedDistance(kilometers: snapshot.odometerKilometers) }
@@ -111,6 +140,7 @@ final class ScooterStore {
         await restoreSession()
         guard !needsLogin else { return }
 
+        // Previews / tests inject a link directly; connect it as-is.
         if let injectedLink {
             attach(injectedLink)
             await injectedLink.connect()
@@ -119,37 +149,18 @@ final class ScooterStore {
             await injectedLink.requestGroup(1)
             return
         }
-        if isDemoMode {
-            await connectDemo()
-            return
-        }
-        if defaults.string(forKey: "gogo.linkMode") == "bluetooth",
-           let saved = defaults.string(forKey: "gogo.pairedPeripheral"),
+        // Reconnect the paired scooter; otherwise stay disconnected and let the
+        // Home screen prompt the user to pair one.
+        if let saved = defaults.string(forKey: "gogo.pairedPeripheral"),
            let identifier = UUID(uuidString: saved) {
             await connectBluetooth(identifier: identifier)
-        } else {
-            await connectDemo()
         }
-    }
-
-    /// Demo transport (no hardware) - used by previews and by the simulator.
-    func connectDemo() async {
-        link?.disconnect()
-        usesBluetooth = false
-        defaults.set("demo", forKey: "gogo.linkMode")
-        let demo = DemoScooterLink()
-        attach(demo)
-        await demo.connect()
-        try? await demo.send(.firmware)
-        await demo.requestGroup(2)
-        await demo.requestGroup(1)
     }
 
     /// Real CoreBluetooth transport.
     func connectBluetooth(identifier: UUID?) async {
         link?.disconnect()
         usesBluetooth = true
-        defaults.set("bluetooth", forKey: "gogo.linkMode")
         if let identifier {
             defaults.set(identifier.uuidString, forKey: "gogo.pairedPeripheral")
         }
@@ -170,21 +181,6 @@ final class ScooterStore {
 
     // MARK: Account
 
-    /// Demo mode: everything works on simulated data, no account required.
-    func useDemoScooter() async {
-        isDemoMode = true
-        defaults.set(true, forKey: "gogo.demo")
-        await connectDemo()
-        show("Demo scooter ready")
-    }
-
-    /// Leaves demo mode and returns to the sign-in gate.
-    func exitDemo() {
-        isDemoMode = false
-        defaults.set(false, forKey: "gogo.demo")
-        stop()
-    }
-
     /// Signs in, keeps the bearer token in the Keychain, then pulls the profile
     /// and the bound scooters (the list carries the MAC needed for v1 frames).
     func signIn(email: String, password: String) async throws {
@@ -196,16 +192,12 @@ final class ScooterStore {
         Keychain.saveToken(session.token)
         accountEmail = session.email
         defaults.set(session.email, forKey: "gogo.accountEmail")
-        isDemoMode = false
-        defaults.set(false, forKey: "gogo.demo")
         show("Signed in as \(session.email)")
 
         await loadAccountData(token: session.token)
         if let saved = defaults.string(forKey: "gogo.pairedPeripheral"),
            let identifier = UUID(uuidString: saved) {
             await connectBluetooth(identifier: identifier)
-        } else {
-            await connectDemo()
         }
     }
 
@@ -213,8 +205,6 @@ final class ScooterStore {
         sessionToken = nil
         Keychain.deleteToken()
         accountEmail = nil
-        isDemoMode = false
-        defaults.set(false, forKey: "gogo.demo")
         defaults.removeObject(forKey: "gogo.accountEmail")
         stop()
         show("Signed out")
@@ -292,7 +282,6 @@ final class ScooterStore {
         defaults.removeObject(forKey: "gogo.pairedPeripheral")
         defaults.removeObject(forKey: "gogo.pairedMAC")
         link?.disconnect()
-        Task { await connectDemo() }
     }
 
     private func attach(_ newLink: ScooterLink) {
@@ -464,6 +453,54 @@ final class ScooterStore {
         await link?.requestGroup(2)
         await link?.requestGroup(3)
         show("Values read from scooter")
+    }
+
+    // MARK: Layout customization
+
+    func setLockPosition(x: Double, y: Double) {
+        lockX = min(1, max(0, x))
+        lockY = min(1, max(0, y))
+        defaults.set(lockX, forKey: "gogo.lockX")
+        defaults.set(lockY, forKey: "gogo.lockY")
+    }
+
+    func setLockScale(_ scale: Double) {
+        lockScale = min(2.0, max(0.5, scale))
+        defaults.set(lockScale, forKey: "gogo.lockScale")
+    }
+
+    func setScooterScale(_ scale: Double) {
+        scooterScale = min(2.5, max(0.4, scale))
+        defaults.set(scooterScale, forKey: "gogo.scooterScale")
+    }
+
+    func setScooterOffset(x: Double, y: Double) {
+        scooterOffsetX = min(300, max(-300, x))
+        scooterOffsetY = min(300, max(-300, y))
+        defaults.set(scooterOffsetX, forKey: "gogo.scooterOffsetX")
+        defaults.set(scooterOffsetY, forKey: "gogo.scooterOffsetY")
+    }
+
+    func resetLayout() {
+        lockX = 0.62; lockY = 0.50; lockScale = 1.0
+        scooterScale = 1.0; scooterOffsetX = 0; scooterOffsetY = 0
+        for key in ["gogo.lockX", "gogo.lockY", "gogo.lockScale",
+                    "gogo.scooterScale", "gogo.scooterOffsetX", "gogo.scooterOffsetY"] {
+            defaults.removeObject(forKey: key)
+        }
+        show("Dashboard layout reset")
+    }
+
+    // MARK: Battery override
+
+    /// Sets the displayed battery percentage; pass `nil` to follow the scooter.
+    func setBatteryOverride(_ value: Int?) {
+        batteryOverride = value ?? -1
+        if let value, value >= 0 {
+            defaults.set(value, forKey: "gogo.batteryOverride")
+        } else {
+            defaults.removeObject(forKey: "gogo.batteryOverride")
+        }
     }
 
     // MARK: Toast

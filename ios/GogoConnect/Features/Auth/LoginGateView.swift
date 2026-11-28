@@ -1,8 +1,7 @@
 import SwiftUI
 import GogoKit
 
-/// Full-screen sign-in. The app opens here until there is a session or the user
-/// chooses the demo scooter.
+/// Full-screen sign-in. The app opens here until the user signs in.
 struct LoginGateView: View {
     @Environment(ScooterStore.self) private var store
 
@@ -90,20 +89,7 @@ struct LoginGateView: View {
                     .buttonStyle(.plain)
                     .disabled(isWorking)
 
-                    Button {
-                        Task { await store.useDemoScooter() }
-                    } label: {
-                        Text("Use a demo scooter")
-                            .font(.system(size: Tokens.Fonts.body, weight: .semibold))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(Capsule().fill(Tokens.Colors.surface))
-                            .overlay(Capsule().strokeBorder(Tokens.Colors.stroke, lineWidth: 1))
-                            .foregroundStyle(Tokens.Colors.text)
-                    }
-                    .buttonStyle(.plain)
-
-                    Text("Email sign-in only. The demo scooter runs the whole dashboard on simulated data — no account needed.")
+                    Text("Sign in with your GOGO account, then pair your scooter from Settings to control it over Bluetooth.")
                         .font(.system(size: Tokens.Fonts.micro))
                         .foregroundStyle(Tokens.Colors.textFaint)
                         .fixedSize(horizontal: false, vertical: true)

@@ -30,6 +30,10 @@ struct SettingsView: View {
 
                 section("App") {
                     unitRow
+                    rowDivider
+                    batteryRow
+                    rowDivider
+                    layoutResetRow
                 }
 
                 section("Scooter connection") {
@@ -194,6 +198,65 @@ struct SettingsView: View {
             }
         }
         .padding(Tokens.Space.s14)
+    }
+
+    private var batteryRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s12) {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "battery_full", title: "Battery display")
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { store.batteryOverride >= 0 },
+                    set: { on in
+                        if on {
+                            store.setBatteryOverride(max(store.snapshot.batteryPercent, 1))
+                        } else {
+                            store.setBatteryOverride(nil)
+                        }
+                    }
+                ))
+                .labelsHidden()
+                .tint(Tokens.Colors.accent)
+            }
+
+            if store.batteryOverride >= 0 {
+                HStack(spacing: Tokens.Space.s12) {
+                    Slider(
+                        value: Binding(
+                            get: { Double(store.batteryOverride) },
+                            set: { store.setBatteryOverride(Int($0.rounded())) }
+                        ),
+                        in: 0...100,
+                        step: 1
+                    )
+                    Text("\(store.batteryOverride) %")
+                        .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Tokens.Colors.text)
+                        .frame(width: 48, alignment: .trailing)
+                }
+            }
+
+            Text("Override the battery readout shown on the dashboard. Turn off to follow the scooter's live value.")
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(Tokens.Colors.textFaint)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var layoutResetRow: some View {
+        Button {
+            store.resetLayout()
+        } label: {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "tune", title: "Reset dashboard layout")
+                Spacer()
+                MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
+            }
+            .padding(Tokens.Space.s14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var syncRow: some View {

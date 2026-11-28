@@ -4,6 +4,9 @@ import GogoKit
 struct HomeView: View {
     @Environment(ScooterStore.self) private var store
     @State private var showFaults = false
+    @State private var isCustomizing = false
+    @State private var activeElement: HeroElement = .lock
+    @GestureState private var dragDelta = CGSize.zero
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -18,6 +21,7 @@ struct HomeView: View {
             .padding(.bottom, Tokens.Space.s56 + Tokens.Space.s56)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDisabled(isCustomizing)
         .background(AppBackground())
         .sensoryFeedback(.impact(weight: .medium), trigger: store.isLocked)
         .sensoryFeedback(.selection, trigger: store.snapshot.gear)
@@ -26,12 +30,24 @@ struct HomeView: View {
                 .presentationDetents([.medium, .large])
                 .presentationBackground(.clear)
         }
+        .overlay(alignment: .bottom) {
+            if isCustomizing {
+                customizePanel
+            }
+        }
     }
 
     // MARK: Top bar
 
     private var topBar: some View {
         HStack(spacing: Tokens.Space.s8) {
+            GlassIconButton(
+                icon: "tune",
+                tint: isCustomizing ? Tokens.Colors.accent : Tokens.Colors.text
+            ) {
+                isCustomizing.toggle()
+            }
+
             GlassIconButton(
                 icon: "notifications",
                 tint: store.faults.isEmpty ? Tokens.Colors.text : Tokens.Colors.yellow,
@@ -56,31 +72,133 @@ struct HomeView: View {
 
     private var hero: some View {
         GeometryReader { proxy in
+            let w = proxy.size.width
+            let h = proxy.size.height
             ZStack(alignment: .bottomLeading) {
-                Group {
-                    if let custom = store.heroImage {
-                        Image(uiImage: custom)
-                            .resizable()
-                            .scaledToFit()
-                    } else {
-                        Image("scooter-hero")
-                            .resizable()
-                            .scaledToFit()
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .shadow(color: Tokens.Colors.shadow, radius: 26, y: 18)
-                .accessibilityHidden(true)
+                scooter
+                    .scaleEffect(store.scooterScale)
+                    .offset(
+                        x: store.scooterOffsetX + (activeElement == .scooter ? dragDelta.width : 0),
+                        y: store.scooterOffsetY + (activeElement == .scooter ? dragDelta.height : 0)
+                    )
+                    .allowsHitTesting(!isCustomizing)
 
                 // Just right of the scooter's stem (stem spans ~29-40% of the artwork).
                 LockControl(isLocked: store.isLocked, isBusy: store.isBusy) {
-                    Task { await store.toggleLock() }
+                    if !isCustomizing { Task { await store.toggleLock() } }
                 }
-                .position(x: proxy.size.width * 0.62, y: proxy.size.height * 0.50)
+                .scaleEffect(store.lockScale)
+                .position(
+                    x: w * store.lockX + (activeElement == .lock ? dragDelta.width : 0),
+                    y: h * store.lockY + (activeElement == .lock ? dragDelta.height : 0)
+                )
+                .allowsHitTesting(!isCustomizing)
             }
+            .simultaneousGesture(dragGesture(in: CGSize(width: w, height: h)))
         }
         .frame(height: 320)
         .padding(.top, Tokens.Space.s4)
+    }
+
+    private var scooter: some View {
+        Group {
+            if let custom = store.heroImage {
+                Image(uiImage: custom)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                Image("scooter-hero")
+                    .resizable()
+                    .scaledToFit()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .shadow(color: Tokens.Colors.shadow, radius: 26, y: 18)
+        .accessibilityHidden(true)
+    }
+
+    private func dragGesture(in size: CGSize) -> AnyGesture<DragGesture.Value> {
+        AnyGesture(
+            DragGesture()
+                .updating($dragDelta) { value, state, _ in
+                    guard isCustomizing else { return }
+                    state = value.translation
+                }
+                .onEnded { value in
+                    guard isCustomizing else { return }
+                    switch activeElement {
+                    case .lock:
+                        store.setLockPosition(
+                            x: store.lockX + value.translation.width / size.width,
+                            y: store.lockY + value.translation.height / size.height
+                        )
+                    case .scooter:
+                        store.setScooterOffset(
+                            x: store.scooterOffsetX + value.translation.width,
+                            y: store.scooterOffsetY + value.translation.height
+                        )
+                    }
+                }
+        )
+    }
+
+    private var scaleBinding: Binding<Double> {
+        Binding(
+            get: { activeElement == .lock ? store.lockScale : store.scooterScale },
+            set: { value in
+                if activeElement == .lock {
+                    store.setLockScale(value)
+                } else {
+                    store.setScooterScale(value)
+                }
+            }
+        )
+    }
+
+    private var customizePanel: some View {
+        VStack(spacing: Tokens.Space.s12) {
+            HStack(spacing: Tokens.Space.s8) {
+                Text("Customize dashboard")
+                    .font(.system(size: Tokens.Fonts.headline, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.text)
+                Spacer()
+                Button("Done") { isCustomizing = false }
+                    .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                    .tint(Tokens.Colors.accent)
+            }
+
+            GlassSegmented(
+                options: [HeroElement.scooter, .lock],
+                selection: activeElement,
+                label: { $0 == .scooter ? "Scooter" : "Lock" }
+            ) { activeElement = $0 }
+
+            HStack(spacing: Tokens.Space.s12) {
+                Text("Size")
+                    .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.textFaint)
+                Slider(value: scaleBinding, in: 0.4...2.5)
+                Text("\(Int(scaleBinding.wrappedValue * 100))%")
+                    .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Tokens.Colors.text)
+                    .frame(width: 44, alignment: .trailing)
+            }
+
+            HStack {
+                Text("Drag the scooter or lock to move it.")
+                    .font(.system(size: Tokens.Fonts.micro))
+                    .foregroundStyle(Tokens.Colors.textFaint)
+                Spacer()
+                Button("Reset") { store.resetLayout() }
+                    .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                    .tint(Tokens.Colors.accent)
+            }
+        }
+        .padding(Tokens.Space.s16)
+        .glassSurface(cornerRadius: Tokens.Radii.card)
+        .padding(.horizontal, Tokens.Space.s20)
+        .padding(.bottom, Tokens.Sizes.tabbar + Tokens.Space.s8)
     }
 
     // MARK: Metrics
@@ -113,6 +231,13 @@ struct HomeView: View {
         }
     }
 }
+
+/// Which hero element the customize mode is currently editing.
+enum HeroElement: Hashable {
+    case scooter
+    case lock
+}
+
 
 #Preview {
     HomeView()

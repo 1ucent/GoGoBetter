@@ -57,29 +57,25 @@ struct ProfileView: View {
             .buttonStyle(.plain)
 
             VStack(spacing: Tokens.Space.s4) {
-                Text(store.accountEmail ?? "Demo scooter")
+                Text(store.accountEmail ?? "Not signed in")
                     .font(.system(size: Tokens.Fonts.headline, weight: .semibold))
                     .foregroundStyle(Tokens.Colors.text)
-                Text(store.isSignedIn ? "GOGO account" : "No account — simulated scooter")
+                Text(store.isSignedIn ? "GOGO account" : "Not signed in")
                     .font(.system(size: Tokens.Fonts.caption))
                     .foregroundStyle(Tokens.Colors.textFaint)
             }
 
             Button {
-                if store.isSignedIn {
-                    store.signOut()
-                } else {
-                    store.exitDemo()
-                }
+                store.signOut()
             } label: {
-                Text(store.isSignedIn ? "Sign out" : "Sign in")
+                Text("Sign out")
                     .font(.system(size: Tokens.Fonts.body, weight: .semibold))
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
                     .background {
-                        Capsule().fill(store.isSignedIn ? Tokens.Colors.surfaceStrong : Tokens.Colors.accent)
+                        Capsule().fill(Tokens.Colors.surfaceStrong)
                     }
-                    .foregroundStyle(store.isSignedIn ? Tokens.Colors.text : Tokens.Colors.bg)
+                    .foregroundStyle(Tokens.Colors.text)
             }
             .buttonStyle(.plain)
         }
@@ -114,11 +110,11 @@ struct ProfileView: View {
 
     private var buildCard: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s8) {
-            Text("PREVIEW BUILD")
+            Text("ABOUT")
                 .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
                 .tracking(1.4)
                 .foregroundStyle(Tokens.Colors.textFaint)
-            Text("The dashboard, settings and this profile run on the demo scooter transport so the UI can be reviewed. CoreBluetooth transport and the GOGO account network layer are the next milestone.")
+            Text("GoGoBetter controls your GOGO scooter over Bluetooth — lock and unlock it, switch gears, toggle the headlight, and read live battery, range and ride data. Pair a scooter from Settings to get started.")
                 .font(.system(size: Tokens.Fonts.caption))
                 .foregroundStyle(Tokens.Colors.textDim)
                 .fixedSize(horizontal: false, vertical: true)

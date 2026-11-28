@@ -96,19 +96,17 @@ jobs:
           * **Xcode**: open `ios/GogoConnect.xcodeproj`, select your team, run on your iPhone,
           * a TrollStore-compatible device (permanent install, no signing).
 
-          ### What works without an account
-          Tap **Use a demo scooter** on the login screen: the whole dashboard, lock/gear/headlight, settings
-          (units, zero start, regenerative mode), scooter + profile photos and the pairing sheet run on the
-          demo transport.
-
-          ### What needs your scooter + account
-          Email sign-in against `app.phantomgogo.com`, then real Bluetooth: the app performs the vendor
-          handshake (0x0C version → 0x02 auth → 0x06 time sync → 0x04 firmware) and polls telemetry groups
-          1/2 every 500 ms. Encrypted (v1) scooters additionally need the MAC that arrives with your account's
-          scooter list.
+          ### Getting started
+          Sign in with your GOGO account, then pair your scooter from Settings. The app connects over
+          Bluetooth Low Energy: it performs the vendor handshake (0x0C version → 0x02 auth → 0x06 time
+          sync → 0x04 firmware), polls telemetry groups 1/2 every 500 ms and writes control commands
+          (lock, gear, headlight, zero start, regenerative mode, units). Encrypted (v1) scooters also
+          need the MAC that arrives with your account's scooter list.
 
           ### Notes
           * Liquid Glass renders on iOS 26+; older iOS gets the material fallback.
+          * Customize the dashboard: tap the tune icon on Home to move and resize the lock and scooter.
+          * The battery percentage can be overridden from Settings (stored locally).
           * Speed limiting is intentionally disabled in the UI (the payload exists but is gated).
           * Assets in `assets/` are the vendor's, extracted for reference only — do not redistribute.
           NOTES
