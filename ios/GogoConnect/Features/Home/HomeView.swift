@@ -6,7 +6,8 @@ struct HomeView: View {
     @State private var showFaults = false
     @State private var isCustomizing = false
     @State private var activeElement: HeroElement = .lock
-    @GestureState private var dragDelta = CGSize.zero
+    @State private var lockDragStart: CGPoint?
+    @State private var scooterDragStart: CGPoint?
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -63,7 +64,7 @@ struct HomeView: View {
             Spacer(minLength: Tokens.Space.s4)
 
             BluetoothBadge(connected: store.isConnected)
-            BatteryBadge(percent: store.batteryPercent)
+            BatteryBadge(percent: store.batteryPercent, showPercent: store.showBatteryPercent)
             RangeLabel(text: store.rangeText)
         }
     }
@@ -74,27 +75,21 @@ struct HomeView: View {
         GeometryReader { proxy in
             let w = proxy.size.width
             let h = proxy.size.height
+            let size = CGSize(width: w, height: h)
             ZStack(alignment: .bottomLeading) {
                 scooter
                     .scaleEffect(store.scooterScale)
-                    .offset(
-                        x: store.scooterOffsetX + (activeElement == .scooter ? dragDelta.width : 0),
-                        y: store.scooterOffsetY + (activeElement == .scooter ? dragDelta.height : 0)
-                    )
-                    .allowsHitTesting(!isCustomizing)
+                    .offset(x: store.scooterOffsetX, y: store.scooterOffsetY)
+                    .simultaneousGesture(dragGesture(for: .scooter, in: size))
 
                 // Just right of the scooter's stem (stem spans ~29-40% of the artwork).
                 LockControl(isLocked: store.isLocked, isBusy: store.isBusy) {
                     if !isCustomizing { Task { await store.toggleLock() } }
                 }
                 .scaleEffect(store.lockScale)
-                .position(
-                    x: w * store.lockX + (activeElement == .lock ? dragDelta.width : 0),
-                    y: h * store.lockY + (activeElement == .lock ? dragDelta.height : 0)
-                )
-                .allowsHitTesting(!isCustomizing)
+                .position(x: w * store.lockX, y: h * store.lockY)
+                .simultaneousGesture(dragGesture(for: .lock, in: size))
             }
-            .simultaneousGesture(dragGesture(in: CGSize(width: w, height: h)))
         }
         .frame(height: 320)
         .padding(.top, Tokens.Space.s4)
@@ -117,29 +112,31 @@ struct HomeView: View {
         .accessibilityHidden(true)
     }
 
-    private func dragGesture(in size: CGSize) -> AnyGesture<DragGesture.Value> {
-        AnyGesture(
-            DragGesture()
-                .updating($dragDelta) { value, state, _ in
-                    guard isCustomizing else { return }
-                    state = value.translation
+    private func dragGesture(for element: HeroElement, in size: CGSize) -> some Gesture {
+        DragGesture()
+            .onChanged { value in
+                guard isCustomizing, activeElement == element else { return }
+                switch element {
+                case .lock:
+                    let start = lockDragStart ?? CGPoint(x: store.lockX, y: store.lockY)
+                    lockDragStart = start
+                    store.setLockPosition(
+                        x: start.x + value.translation.width / size.width,
+                        y: start.y + value.translation.height / size.height
+                    )
+                case .scooter:
+                    let start = scooterDragStart ?? CGPoint(x: store.scooterOffsetX, y: store.scooterOffsetY)
+                    scooterDragStart = start
+                    store.setScooterOffset(
+                        x: start.x + value.translation.width,
+                        y: start.y + value.translation.height
+                    )
                 }
-                .onEnded { value in
-                    guard isCustomizing else { return }
-                    switch activeElement {
-                    case .lock:
-                        store.setLockPosition(
-                            x: store.lockX + value.translation.width / size.width,
-                            y: store.lockY + value.translation.height / size.height
-                        )
-                    case .scooter:
-                        store.setScooterOffset(
-                            x: store.scooterOffsetX + value.translation.width,
-                            y: store.scooterOffsetY + value.translation.height
-                        )
-                    }
-                }
-        )
+            }
+            .onEnded { _ in
+                lockDragStart = nil
+                scooterDragStart = nil
+            }
     }
 
     private var scaleBinding: Binding<Double> {

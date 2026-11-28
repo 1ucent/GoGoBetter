@@ -36,14 +36,15 @@ final class ScooterStore {
     var scooterOffsetX: Double = 0
     var scooterOffsetY: Double = 0
 
-    // MARK: Battery override
+    // MARK: Battery display
 
-    /// User-selected battery percentage; -1 means "follow the live value".
-    var batteryOverride: Int = -1
+    /// Show the numeric percentage next to the battery icon.
+    var showBatteryPercent: Bool = true
 
     private var link: ScooterLink?
     private var injectedLink: ScooterLink?
     private var pairingLink: BluetoothScooterLink?
+    private var autoPairTask: Task<Void, Never>?
     private let defaults = UserDefaults.standard
     private let auth: AuthService
     private let account = AccountClient()
@@ -98,7 +99,7 @@ final class ScooterStore {
         if defaults.object(forKey: "gogo.scooterScale") != nil { scooterScale = defaults.double(forKey: "gogo.scooterScale") }
         if defaults.object(forKey: "gogo.scooterOffsetX") != nil { scooterOffsetX = defaults.double(forKey: "gogo.scooterOffsetX") }
         if defaults.object(forKey: "gogo.scooterOffsetY") != nil { scooterOffsetY = defaults.double(forKey: "gogo.scooterOffsetY") }
-        if defaults.object(forKey: "gogo.batteryOverride") != nil { batteryOverride = defaults.integer(forKey: "gogo.batteryOverride") }
+        if defaults.object(forKey: "gogo.showBatteryPercent") != nil { showBatteryPercent = defaults.bool(forKey: "gogo.showBatteryPercent") }
     }
 
     /// Where the custom scooter photo is kept (survives relaunches).
@@ -126,9 +127,7 @@ final class ScooterStore {
     // MARK: Derived values
 
     var isConnected: Bool { connection.isConnected }
-    var batteryPercent: Int {
-        batteryOverride >= 0 ? min(100, max(0, batteryOverride)) : snapshot.batteryPercent
-    }
+    var batteryPercent: Int { snapshot.batteryPercent }
     var isLocked: Bool { snapshot.isLocked }
     var rangeText: String { unit.formattedDistance(kilometers: snapshot.rangeKilometers) }
     var odometerText: String { unit.formattedDistance(kilometers: snapshot.odometerKilometers) }
@@ -149,12 +148,7 @@ final class ScooterStore {
             await injectedLink.requestGroup(1)
             return
         }
-        // Reconnect the paired scooter; otherwise stay disconnected and let the
-        // Home screen prompt the user to pair one.
-        if let saved = defaults.string(forKey: "gogo.pairedPeripheral"),
-           let identifier = UUID(uuidString: saved) {
-            await connectBluetooth(identifier: identifier)
-        }
+        startAutoPairing()
     }
 
     /// Real CoreBluetooth transport.
@@ -166,6 +160,9 @@ final class ScooterStore {
         }
         let mac = defaults.string(forKey: "gogo.pairedMAC")
         let bluetooth = BluetoothScooterLink(identifier: identifier, mac: mac)
+        bluetooth.onResolved = { [weak self] resolved in
+            self?.defaults.set(resolved.uuidString, forKey: "gogo.pairedPeripheral")
+        }
         attach(bluetooth)
         await bluetooth.connect()
     }
@@ -195,10 +192,7 @@ final class ScooterStore {
         show("Signed in as \(session.email)")
 
         await loadAccountData(token: session.token)
-        if let saved = defaults.string(forKey: "gogo.pairedPeripheral"),
-           let identifier = UUID(uuidString: saved) {
-            await connectBluetooth(identifier: identifier)
-        }
+        startAutoPairing()
     }
 
     func signOut() {
@@ -279,6 +273,8 @@ final class ScooterStore {
 
     func unpair() {
         stopPairingScan()
+        autoPairTask?.cancel()
+        autoPairTask = nil
         defaults.removeObject(forKey: "gogo.pairedPeripheral")
         defaults.removeObject(forKey: "gogo.pairedMAC")
         link?.disconnect()
@@ -295,8 +291,31 @@ final class ScooterStore {
     }
 
     func stop() {
+        autoPairTask?.cancel()
+        autoPairTask = nil
         link?.disconnect()
         connection = .disconnected
+    }
+
+    private var savedPeripheralIdentifier: UUID? {
+        defaults.string(forKey: "gogo.pairedPeripheral").flatMap(UUID.init(uuidString:))
+    }
+
+    /// Keeps trying to reach the scooter until it connects, mirroring the
+    /// official app's `connectInterval` poll. Cancelled on sign-out/unpair.
+    func startAutoPairing() {
+        autoPairTask?.cancel()
+        autoPairTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            while !Task.isCancelled {
+                if self.connection.isConnected {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    continue
+                }
+                await self.connectBluetooth(identifier: self.savedPeripheralIdentifier)
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        }
     }
 
     // MARK: Events
@@ -491,16 +510,12 @@ final class ScooterStore {
         show("Dashboard layout reset")
     }
 
-    // MARK: Battery override
+    // MARK: Battery display
 
-    /// Sets the displayed battery percentage; pass `nil` to follow the scooter.
-    func setBatteryOverride(_ value: Int?) {
-        batteryOverride = value ?? -1
-        if let value, value >= 0 {
-            defaults.set(value, forKey: "gogo.batteryOverride")
-        } else {
-            defaults.removeObject(forKey: "gogo.batteryOverride")
-        }
+    /// Shows or hides the numeric percentage next to the battery icon.
+    func setShowBatteryPercent(_ show: Bool) {
+        showBatteryPercent = show
+        defaults.set(show, forKey: "gogo.showBatteryPercent")
     }
 
     // MARK: Toast

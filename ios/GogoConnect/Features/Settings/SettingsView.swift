@@ -201,45 +201,15 @@ struct SettingsView: View {
     }
 
     private var batteryRow: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s12) {
-            HStack(spacing: Tokens.Space.s12) {
-                rowLabel(icon: "battery_full", title: "Battery display")
-                Spacer()
-                Toggle("", isOn: Binding(
-                    get: { store.batteryOverride >= 0 },
-                    set: { on in
-                        if on {
-                            store.setBatteryOverride(max(store.snapshot.batteryPercent, 1))
-                        } else {
-                            store.setBatteryOverride(nil)
-                        }
-                    }
-                ))
-                .labelsHidden()
-                .tint(Tokens.Colors.accent)
-            }
-
-            if store.batteryOverride >= 0 {
-                HStack(spacing: Tokens.Space.s12) {
-                    Slider(
-                        value: Binding(
-                            get: { Double(store.batteryOverride) },
-                            set: { store.setBatteryOverride(Int($0.rounded())) }
-                        ),
-                        in: 0...100,
-                        step: 1
-                    )
-                    Text("\(store.batteryOverride) %")
-                        .font(.system(size: Tokens.Fonts.body, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(Tokens.Colors.text)
-                        .frame(width: 48, alignment: .trailing)
-                }
-            }
-
-            Text("Override the battery readout shown on the dashboard. Turn off to follow the scooter's live value.")
-                .font(.system(size: Tokens.Fonts.caption))
-                .foregroundStyle(Tokens.Colors.textFaint)
+        HStack(spacing: Tokens.Space.s12) {
+            rowLabel(icon: "battery_full", title: "Battery percentage")
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { store.showBatteryPercent },
+                set: { store.setShowBatteryPercent($0) }
+            ))
+            .labelsHidden()
+            .tint(Tokens.Colors.accent)
         }
         .padding(Tokens.Space.s14)
     }

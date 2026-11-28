@@ -79,6 +79,7 @@ struct BluetoothBadge: View {
 
 struct BatteryBadge: View {
     let percent: Int
+    var showPercent: Bool = true
 
     private var color: Color {
         if percent >= 80 { return Tokens.Colors.green }
@@ -87,30 +88,39 @@ struct BatteryBadge: View {
     }
 
     var body: some View {
-        HStack(spacing: 3) {
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                    .strokeBorder(color.opacity(0.55), lineWidth: 1.2)
-                GeometryReader { proxy in
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(color)
-                        .frame(
-                            width: max(2, (proxy.size.width - 4) * CGFloat(max(0, min(100, percent))) / 100),
-                            height: max(1, proxy.size.height - 4)
-                        )
-                        .padding(2)
-                }
+        HStack(spacing: 5) {
+            if showPercent {
+                Text("\(percent)%")
+                    .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Tokens.Colors.text)
             }
-            .frame(width: 25, height: 13)
 
-            RoundedRectangle(cornerRadius: 1)
-                .fill(color.opacity(0.55))
-                .frame(width: 2, height: 5)
+            HStack(spacing: 3) {
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                        .strokeBorder(color.opacity(0.55), lineWidth: 1.2)
+                    GeometryReader { proxy in
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(color)
+                            .frame(
+                                width: max(2, (proxy.size.width - 4) * CGFloat(max(0, min(100, percent))) / 100),
+                                height: max(1, proxy.size.height - 4)
+                            )
+                            .padding(2)
+                    }
+                }
+                .frame(width: 25, height: 13)
+
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(color.opacity(0.55))
+                    .frame(width: 2, height: 5)
+            }
         }
         .frame(height: Tokens.Sizes.topButton)
         .padding(.horizontal, Tokens.Space.s10)
         .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2)
-        .accessibilityLabel("Battery \(percent) percent")
+        .accessibilityLabel(showPercent ? "Battery \(percent) percent" : "Battery")
         .fixedSize()
     }
 }

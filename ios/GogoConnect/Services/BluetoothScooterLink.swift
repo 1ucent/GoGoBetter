@@ -23,6 +23,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     var onEvent: ((ScooterEvent) -> Void)?
     var onState: ((ConnectionState) -> Void)?
     var onDiscovered: ((Discovered) -> Void)?
+    var onResolved: ((UUID) -> Void)?
 
     var protocolVersion: Int { session?.protocolVersion ?? 0 }
 
@@ -55,6 +56,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
             try await ensurePoweredOn()
             let peripheral = try await resolvePeripheral()
             self.peripheral = peripheral
+            onResolved?(peripheral.identifier)
             peripheral.delegate = self
 
             try await connect(peripheral)
@@ -83,6 +85,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     func disconnect() {
         session?.stop()
         session = nil
+        central?.stopScan()
         if let peripheral, let central {
             central.cancelPeripheralConnection(peripheral)
         }
@@ -158,7 +161,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
         return try await withCheckedThrowingContinuation { continuation in
             scanContinuation = continuation
             Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 12_000_000_000)
+                try? await Task.sleep(nanoseconds: 6_000_000_000)
                 guard let self, let pending = self.scanContinuation else { return }
                 self.scanContinuation = nil
                 self.central?.stopScan()
@@ -239,9 +242,22 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         }
 
         guard let pending = scanContinuation else { return }
+        guard Self.isScooter(peripheral: peripheral, advertisementData: advertisementData) else { return }
         scanContinuation = nil
         central.stopScan()
         pending.resume(returning: peripheral)
+    }
+
+    /// True when an advertisement plausibly belongs to a GOGO scooter: it
+    /// advertises the FFF0 service, or it has a readable name. The handshake
+    /// rejects anything that is not actually a scooter.
+    private static func isScooter(peripheral: CBPeripheral, advertisementData: [String: Any]) -> Bool {
+        if let services = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID],
+           services.contains(serviceUUID) {
+            return true
+        }
+        if let name = peripheral.name, !name.isEmpty { return true }
+        return false
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
