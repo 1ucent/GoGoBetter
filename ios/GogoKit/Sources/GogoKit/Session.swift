@@ -52,8 +52,10 @@ public final class ScooterSession {
             case .protocolVersion(let version):
                 protocolVersion = version
                 decoder.setSession(version: version, key: sessionKey)
-            case .auth(_, _, let key):
-                if let key, key.count == 3 {
+            case .auth(_, let sort, let key):
+                // The controller only re-keys after the final auth round
+                // (sort >= 3); earlier rounds still use the default key.
+                if let sort, sort >= 3, let key, key.count == 3 {
                     sessionKey = key
                     decoder.setSession(version: protocolVersion, key: key)
                 }
