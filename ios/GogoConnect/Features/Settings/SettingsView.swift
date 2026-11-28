@@ -422,6 +422,8 @@ struct SettingsView: View {
                     Text(
                         "\(store.a10Estimate.modeLabel) · \(String(format: "%.1f", store.a10Estimate.topSpeedMPH)) mph top speed"
                         + (store.a10Estimate.lowBatteryWarning ? " · low battery" : "")
+                        + (store.a10Estimate.elevationGainMeters > 0
+                            ? " · \(Int(store.a10Estimate.elevationGainMeters)) m climb" : "")
                     )
                     .font(.system(size: Tokens.Fonts.caption))
                     .foregroundStyle(store.a10Estimate.lowBatteryWarning ? Tokens.Colors.yellow : Tokens.Colors.textDim)

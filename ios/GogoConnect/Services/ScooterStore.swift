@@ -206,9 +206,14 @@ final class ScooterStore {
         return unit.formattedDistance(kilometers: snapshot.rangeKilometers)
     }
 
-    /// Live A10 range estimate (miles) for the current battery + gear.
+    /// Live A10 range estimate (miles) for the current battery + gear, with the
+    /// current trip's climb fed into the hill penalty.
     var a10Estimate: A10RangeEstimator.Estimate {
-        A10RangeEstimator.estimate(batteryPercent: Double(batteryPercent), gear: snapshot.gear)
+        A10RangeEstimator.estimate(
+            batteryPercent: Double(batteryPercent),
+            gear: snapshot.gear,
+            elevationGainMeters: TripRecorder.shared.currentTripElevationGainMeters
+        )
     }
 
     /// Live accent color for the selected appearance.
@@ -509,7 +514,10 @@ final class ScooterStore {
         if let value = update.rangeKilometers { snapshot.rangeKilometers = value }
         if let value = update.odometerKilometers { snapshot.odometerKilometers = value }
         if let value = update.rideTimeSeconds { snapshot.rideTimeSeconds = value }
-        if let value = update.speedKph { snapshot.speedKph = value }
+        if let value = update.speedKph {
+            snapshot.speedKph = value
+            TripRecorder.shared.noteSpeed(value)
+        }
         if let value = update.gear { snapshot.gear = value }
         if let value = update.isLocked {
             let changed = value != snapshot.isLocked

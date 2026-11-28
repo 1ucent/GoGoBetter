@@ -44,4 +44,15 @@ final class A10RangeEstimatorTests: XCTestCase {
         // 50% * 10 * 1.25 (Medium) = 6.25
         XCTAssertEqual(A10RangeEstimator.estimate(batteryPercent: 50, gear: .medium).miles, 6.25, accuracy: 0.001)
     }
+
+    func testHillsReduceRange() {
+        // 100% Sport with 100 m of climb: 10.0 * (1 - 0.11) = 8.9
+        let estimate = A10RangeEstimator.estimate(batteryPercent: 100, gear: .high, elevationGainMeters: 100)
+        XCTAssertEqual(estimate.miles, 8.9, accuracy: 0.001)
+        XCTAssertEqual(estimate.elevationGainMeters, 100)
+
+        // No climb keeps the base value.
+        XCTAssertEqual(A10RangeEstimator.estimate(batteryPercent: 100, gear: .high).miles, 10.0, accuracy: 0.001)
+        XCTAssertEqual(A10RangeEstimator.estimate(batteryPercent: 100, gear: .high).elevationGainMeters, 0)
+    }
 }

@@ -19,6 +19,7 @@ public enum A10RangeEstimator {
         public let batteryPercent: Double
         public let assumedWeightLB: Int
         public let lowBatteryWarning: Bool
+        public let elevationGainMeters: Double
     }
 
     public static let baseRangeMiles = 10.0
@@ -38,12 +39,24 @@ public enum A10RangeEstimator {
     }
 
     /// `raw = (battery/100) * 10 * multiplier`, times 0.85 when the battery is at
-    /// or below 25%. Result is rounded to two decimals.
-    public static func estimate(batteryPercent: Double, gear: Gear) -> Estimate {
+    /// or below 25%, and scaled down by the climb penalty. Result is rounded to
+    /// two decimals.
+    ///
+    /// Hills: climbing costs energy. With ~146 kg of total mass and ~75%
+    /// drivetrain efficiency, every 100 m of climb eats roughly 11% of the
+    /// 374.4 Wh battery, so `miles *= 1 - climbMeters * 0.0011`.
+    public static func estimate(
+        batteryPercent: Double,
+        gear: Gear,
+        elevationGainMeters: Double = 0
+    ) -> Estimate {
         let clamped = min(100, max(0, batteryPercent))
         let spec = spec(for: gear)
 
         var miles = (clamped / 100.0) * baseRangeMiles * spec.rangeMultiplier
+        let climb = max(0, elevationGainMeters)
+        miles *= max(0, 1.0 - climb * 0.0011)
+
         let lowBattery = clamped <= lowBatteryThresholdPercent
         if lowBattery {
             miles *= lowBatterySagMultiplier
@@ -56,7 +69,8 @@ public enum A10RangeEstimator {
             topSpeedMPH: spec.topSpeedMPH,
             batteryPercent: clamped,
             assumedWeightLB: assumedWeightLB,
-            lowBatteryWarning: lowBattery
+            lowBatteryWarning: lowBattery,
+            elevationGainMeters: climb
         )
     }
 }

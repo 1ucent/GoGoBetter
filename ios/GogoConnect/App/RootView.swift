@@ -14,13 +14,21 @@ struct RootView: View {
                     .transition(.opacity)
             } else {
                 TabView(selection: $tab) {
-                    SettingsView()
-                        .tabItem { Label("Settings", systemImage: "gearshape.fill") }
-                        .tag(AppTab.settings)
-
                     HomeView()
                         .tabItem { Label("Home", systemImage: "house.fill") }
                         .tag(AppTab.home)
+
+                    DashboardView()
+                        .tabItem { Label("Dashboard", systemImage: "gauge.with.dots.needle.67percent") }
+                        .tag(AppTab.dashboard)
+
+                    TripsView()
+                        .tabItem { Label("Trips", systemImage: "map.fill") }
+                        .tag(AppTab.trips)
+
+                    SettingsView()
+                        .tabItem { Label("Settings", systemImage: "gearshape.fill") }
+                        .tag(AppTab.settings)
 
                     ProfileView()
                         .tabItem { Label("Profile", systemImage: "person.fill") }

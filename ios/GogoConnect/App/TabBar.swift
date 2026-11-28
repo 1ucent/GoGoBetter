@@ -5,6 +5,8 @@ import GogoKit
 enum AppTab: String, CaseIterable, Identifiable {
     case settings
     case home
+    case dashboard
+    case trips
     case profile
 
     var id: String { rawValue }
@@ -13,6 +15,8 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .settings: return "Settings"
         case .home: return "Home"
+        case .dashboard: return "Dashboard"
+        case .trips: return "Trips"
         case .profile: return "Profile"
         }
     }
@@ -21,6 +25,8 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .settings: return "settings"
         case .home: return "home"
+        case .dashboard: return "speed"
+        case .trips: return "map"
         case .profile: return "person"
         }
     }
