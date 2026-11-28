@@ -32,13 +32,14 @@ struct GlassIconButton: View {
 
 struct NamePill: View {
     let name: String
+    var dotColor: Color = Tokens.Colors.accent
 
     var body: some View {
         HStack(spacing: Tokens.Space.s6) {
             Circle()
-                .fill(Tokens.Colors.accent)
+                .fill(dotColor)
                 .frame(width: 5, height: 5)
-                .shadow(color: Tokens.Colors.accent.opacity(0.8), radius: 4)
+                .shadow(color: dotColor.opacity(0.8), radius: 4)
             Text(name)
                 .font(.system(size: Tokens.Fonts.body, weight: .semibold))
                 .foregroundStyle(Tokens.Colors.text)

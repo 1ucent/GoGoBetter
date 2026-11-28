@@ -72,7 +72,7 @@ struct GlassTabBar: View {
                 MaterialIcon(
                     name: tab.icon,
                     size: 20,
-                    color: selected ? Tokens.Colors.accent : Tokens.Colors.textDim
+                    color: selected ? store.accentColor : Tokens.Colors.textDim
                 )
                 if selected {
                     Text(tab.label)
@@ -80,15 +80,15 @@ struct GlassTabBar: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.85)))
                 }
             }
-            .foregroundStyle(selected ? Tokens.Colors.accent : Tokens.Colors.textDim)
+            .foregroundStyle(selected ? store.accentColor : Tokens.Colors.textDim)
             .padding(.horizontal, selected ? Tokens.Space.s14 : Tokens.Space.s12)
             .frame(height: 44)
             .background {
                 if selected {
                     Capsule()
-                        .fill(Tokens.Colors.accent.opacity(0.14))
+                        .fill(store.accentColor.opacity(0.14))
                         .overlay {
-                            Capsule().strokeBorder(Tokens.Colors.accent.opacity(0.35), lineWidth: 1)
+                            Capsule().strokeBorder(store.accentColor.opacity(0.35), lineWidth: 1)
                         }
                 }
             }
@@ -108,11 +108,11 @@ struct GlassTabBar: View {
                 .clipShape(Circle())
                 .overlay {
                     Circle().strokeBorder(
-                        selected ? Tokens.Colors.accent : Tokens.Colors.stroke,
+                        selected ? store.accentColor : Tokens.Colors.stroke,
                         lineWidth: selected ? 1.6 : 1
                     )
                 }
-                .shadow(color: selected ? Tokens.Colors.accent.opacity(0.45) : .clear, radius: 10)
+                .shadow(color: selected ? store.accentColor.opacity(0.45) : .clear, radius: 10)
                 .padding(.horizontal, Tokens.Space.s6)
         }
         .buttonStyle(.plain)

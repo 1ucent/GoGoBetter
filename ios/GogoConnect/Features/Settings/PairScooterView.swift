@@ -24,12 +24,12 @@ struct PairScooterView: View {
                     Spacer()
                     Button("Done") { dismiss() }
                         .font(.system(size: Tokens.Fonts.body, weight: .semibold))
-                        .tint(Tokens.Colors.accent)
+                        .tint(store.accentColor)
                 }
 
                 if store.isScanningForPairing {
                     HStack(spacing: Tokens.Space.s10) {
-                        ProgressView().tint(Tokens.Colors.accent)
+                        ProgressView().tint(store.accentColor)
                         Text("Scanning for scooters…")
                             .font(.system(size: Tokens.Fonts.caption))
                             .foregroundStyle(Tokens.Colors.textDim)
@@ -80,7 +80,7 @@ struct PairScooterView: View {
             }
         } label: {
             HStack(spacing: Tokens.Space.s12) {
-                MaterialIcon(name: "bluetooth", size: 18, color: Tokens.Colors.accent)
+                MaterialIcon(name: "bluetooth", size: 18, color: store.accentColor)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(scooter.name)
                         .font(.system(size: Tokens.Fonts.body, weight: .semibold))

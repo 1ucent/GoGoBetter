@@ -48,6 +48,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     private var preferredNotifies: [CBCharacteristic] = []
     private var pendingNotifyCount = 0
     private var notifySuccessCount = 0
+    private var primaryNotifyOK = false
     private var session: ScooterSession?
 
     private var powerContinuation: CheckedContinuation<Void, Error>?
@@ -119,6 +120,29 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
         session?.stop()
         session = nil
         central?.stopScan()
+
+        // Fail anything waiting so a replaced link can deallocate cleanly.
+        if let pending = powerContinuation {
+            powerContinuation = nil
+            pending.resume(throwing: ScooterError.notConnected)
+        }
+        if let pending = scanContinuation {
+            scanContinuation = nil
+            pending.resume(throwing: ScooterError.peripheralNotFound)
+        }
+        if let pending = connectContinuation {
+            connectContinuation = nil
+            pending.resume(throwing: ScooterError.notConnected)
+        }
+        if let pending = serviceContinuation {
+            serviceContinuation = nil
+            pending.resume(throwing: ScooterError.notConnected)
+        }
+        if let pending = notifyContinuation {
+            notifyContinuation = nil
+            pending.resume(throwing: ScooterError.notConnected)
+        }
+
         if let peripheral, let central {
             central.cancelPeripheralConnection(peripheral)
         }
@@ -219,6 +243,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
         preferredNotifies = []
         pendingNotifyCount = 0
         notifySuccessCount = 0
+        primaryNotifyOK = false
         notifyCharacteristic = nil
         writeCharacteristic = nil
 
@@ -461,6 +486,7 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
 
         pendingNotifyCount = notifies.count
         notifySuccessCount = 0
+        primaryNotifyOK = false
         notifyContinuation = continuation
         for characteristic in notifies {
             peripheral.setNotifyValue(true, for: characteristic)
@@ -494,11 +520,17 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
     ) {
         guard notifyContinuation != nil else { return }
         pendingNotifyCount -= 1
-        if error == nil { notifySuccessCount += 1 }
+        if error == nil {
+            notifySuccessCount += 1
+            if characteristic.uuid == notifyCharacteristic?.uuid {
+                primaryNotifyOK = true
+            }
+        }
         guard pendingNotifyCount <= 0 else { return }
         let continuation = notifyContinuation
         notifyContinuation = nil
-        if notifySuccessCount > 0 {
+        // The primary channel (FFF1) must be live; secondary channels are best effort.
+        if notifySuccessCount > 0 && primaryNotifyOK {
             continuation?.resume()
         } else {
             continuation?.resume(throwing: error ?? ScooterError.notConnected)

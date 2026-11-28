@@ -47,7 +47,7 @@ struct HomeView: View {
         HStack(spacing: Tokens.Space.s8) {
             GlassIconButton(
                 icon: "tune",
-                tint: isCustomizing ? Tokens.Colors.accent : Tokens.Colors.text
+                tint: isCustomizing ? store.accentColor : Tokens.Colors.text
             ) {
                 isCustomizing.toggle()
             }
@@ -60,7 +60,7 @@ struct HomeView: View {
                 showFaults = true
             }
 
-            NamePill(name: store.snapshot.name)
+            NamePill(name: store.snapshot.name, dotColor: store.accentColor)
                 .frame(maxWidth: 128, alignment: .leading)
                 .layoutPriority(1)
 
@@ -68,7 +68,9 @@ struct HomeView: View {
 
             BluetoothBadge(connected: store.isConnected)
             BatteryBadge(percent: store.batteryPercent, showPercent: store.showBatteryPercent, connected: store.isConnected)
-            RangeLabel(text: store.rangeText)
+            if store.showRangeChip {
+                RangeLabel(text: store.rangeText)
+            }
         }
     }
 
@@ -176,13 +178,14 @@ struct HomeView: View {
                 Spacer()
                 Button("Done") { isCustomizing = false }
                     .font(.system(size: Tokens.Fonts.body, weight: .semibold))
-                    .tint(Tokens.Colors.accent)
+                    .tint(store.accentColor)
             }
 
             GlassSegmented(
                 options: [HeroElement.scooter, .lock],
                 selection: activeElement,
-                label: { $0 == .scooter ? "Scooter" : "Lock" }
+                label: { $0 == .scooter ? "Scooter" : "Lock" },
+                accent: store.accentColor
             ) { activeElement = $0 }
 
             HStack(spacing: Tokens.Space.s12) {
@@ -204,7 +207,7 @@ struct HomeView: View {
                 Spacer()
                 Button("Reset") { store.resetLayout() }
                     .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
-                    .tint(Tokens.Colors.accent)
+                    .tint(store.accentColor)
             }
         }
         .padding(Tokens.Space.s16)
@@ -260,6 +263,7 @@ enum HeroElement: Hashable {
 
 struct FaultsSheet: View {
     let faults: [ScooterFault]
+    @Environment(ScooterStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -279,7 +283,7 @@ struct FaultsSheet: View {
                     Spacer()
                     Button("Done") { dismiss() }
                         .font(.system(size: Tokens.Fonts.body, weight: .semibold))
-                        .tint(Tokens.Colors.accent)
+                        .tint(store.accentColor)
                 }
                 .padding(.top, Tokens.Space.s12)
 

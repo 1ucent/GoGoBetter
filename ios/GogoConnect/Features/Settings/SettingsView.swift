@@ -38,9 +38,13 @@ struct SettingsView: View {
                 }
 
                 section("App") {
+                    accentRow
+                    rowDivider
                     unitRow
                     rowDivider
                     batteryRow
+                    rowDivider
+                    rangeChipRow
                     rowDivider
                     layoutResetRow
                 }
@@ -144,7 +148,7 @@ struct SettingsView: View {
                 Spacer()
                 Text(store.scooterImageData == nil ? "Choose" : "Change")
                     .font(.system(size: Tokens.Fonts.body, weight: .semibold))
-                    .foregroundStyle(Tokens.Colors.accent)
+                    .foregroundStyle(store.accentColor)
             MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
             }
             .padding(Tokens.Space.s14)
@@ -202,7 +206,8 @@ struct SettingsView: View {
             GlassSegmented(
                 options: RegenLevel.allCases,
                 selection: store.snapshot.regen,
-                label: { $0.title }
+                label: { $0.title },
+                accent: store.accentColor
             ) { level in
                 Task { await store.setRegen(level) }
             }
@@ -216,9 +221,34 @@ struct SettingsView: View {
             GlassSegmented(
                 options: UnitSystem.allCases,
                 selection: store.unit,
-                label: { $0 == .imperial ? "Imperial (mi)" : "Metric (km)" }
+                label: { $0 == .imperial ? "Imperial (mi)" : "Metric (km)" },
+                accent: store.accentColor
             ) { unit in
                 Task { await store.setUnit(unit) }
+            }
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var accentRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s12) {
+            rowLabel(icon: "palette", title: "Accent color")
+            HStack(spacing: Tokens.Space.s12) {
+                ForEach(AccentPalette.options, id: \.self) { name in
+                    Button {
+                        store.setAccent(name)
+                    } label: {
+                        Circle()
+                            .fill(AccentPalette.color(named: name))
+                            .frame(width: 30, height: 30)
+                            .overlay {
+                                if store.accentName == name {
+                                    Circle().strokeBorder(Tokens.Colors.text, lineWidth: 2)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
         .padding(Tokens.Space.s14)
@@ -233,7 +263,21 @@ struct SettingsView: View {
                 set: { store.setShowBatteryPercent($0) }
             ))
             .labelsHidden()
-            .tint(Tokens.Colors.accent)
+            .tint(store.accentColor)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var rangeChipRow: some View {
+        HStack(spacing: Tokens.Space.s12) {
+            rowLabel(icon: "route", title: "Show range readout")
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { store.showRangeChip },
+                set: { store.setShowRangeChip($0) }
+            ))
+            .labelsHidden()
+            .tint(store.accentColor)
         }
         .padding(Tokens.Space.s14)
     }
@@ -248,7 +292,7 @@ struct SettingsView: View {
                     set: { store.setRealWorldRange($0) }
                 ))
                 .labelsHidden()
-                .tint(Tokens.Colors.accent)
+                .tint(store.accentColor)
             }
 
             if store.realWorldRangeEnabled {
@@ -391,7 +435,7 @@ struct SettingsView: View {
                 Spacer()
                 Text(store.transportLabel)
                     .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
-                    .foregroundStyle(Tokens.Colors.accent)
+                    .foregroundStyle(store.accentColor)
                 MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
             }
             .padding(Tokens.Space.s14)
@@ -407,7 +451,7 @@ struct SettingsView: View {
 
     private func rowLabel(icon: String, title: String) -> some View {
         HStack(spacing: Tokens.Space.s10) {
-            MaterialIcon(name: icon, size: 17, color: Tokens.Colors.accent)
+            MaterialIcon(name: icon, size: 17, color: store.accentColor)
                 .frame(width: 22)
             Text(title)
                 .font(.system(size: Tokens.Fonts.body, weight: .medium))
@@ -424,6 +468,7 @@ struct GlassSegmented<Option: Hashable>: View {
     let options: [Option]
     let selection: Option
     let label: (Option) -> String
+    var accent: Color = AccentPalette.color(named: "blue")
     let onSelect: (Option) -> Void
 
     var body: some View {
@@ -440,7 +485,7 @@ struct GlassSegmented<Option: Hashable>: View {
                         .padding(.vertical, Tokens.Space.s8)
                         .background {
                             if selected {
-                                Capsule().fill(Tokens.Colors.accent)
+                                Capsule().fill(accent)
                             }
                         }
                 }

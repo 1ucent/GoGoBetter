@@ -83,7 +83,7 @@ struct LoginGateView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
-                        .background(Capsule().fill(Tokens.Colors.accent))
+                        .background(Capsule().fill(store.accentColor))
                         .foregroundStyle(Tokens.Colors.bg)
                     }
                     .buttonStyle(.plain)
@@ -116,7 +116,7 @@ struct LoginGateView: View {
                 .tracking(1.2)
                 .foregroundStyle(Tokens.Colors.textFaint)
             HStack(spacing: Tokens.Space.s10) {
-                MaterialIcon(name: icon, size: 18, color: Tokens.Colors.accent)
+                MaterialIcon(name: icon, size: 18, color: store.accentColor)
                 content()
                     .font(.system(size: Tokens.Fonts.body))
                     .foregroundStyle(Tokens.Colors.text)

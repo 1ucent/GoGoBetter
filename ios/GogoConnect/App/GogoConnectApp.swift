@@ -6,7 +6,6 @@ struct GogoConnectApp: App {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.dark)
-                .tint(Tokens.Colors.accent)
         }
     }
 }

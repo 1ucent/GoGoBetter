@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Observation
 import UIKit
 import GogoKit
@@ -46,6 +47,14 @@ final class ScooterStore {
 
     /// Replace the scooter's own range with the A10 real-world model.
     var realWorldRangeEnabled: Bool = false
+
+    // MARK: Appearance
+
+    /// Accent color choice; persisted name from `AccentPalette.options`.
+    var accentName: String = "blue"
+
+    /// Show the range chip in the Home top bar.
+    var showRangeChip: Bool = true
 
     private var link: ScooterLink?
     private var injectedLink: ScooterLink?
@@ -120,6 +129,8 @@ final class ScooterStore {
         if defaults.object(forKey: "gogo.scooterOffsetY") != nil { scooterOffsetY = defaults.double(forKey: "gogo.scooterOffsetY") }
         if defaults.object(forKey: "gogo.showBatteryPercent") != nil { showBatteryPercent = defaults.bool(forKey: "gogo.showBatteryPercent") }
         if defaults.object(forKey: "gogo.realWorldRange") != nil { realWorldRangeEnabled = defaults.bool(forKey: "gogo.realWorldRange") }
+        if let saved = defaults.string(forKey: "gogo.accent") { accentName = saved }
+        if defaults.object(forKey: "gogo.showRangeChip") != nil { showRangeChip = defaults.bool(forKey: "gogo.showRangeChip") }
     }
 
     /// Where the custom scooter photo is kept (survives relaunches).
@@ -160,6 +171,9 @@ final class ScooterStore {
     var a10Estimate: A10RangeEstimator.Estimate {
         A10RangeEstimator.estimate(batteryPercent: Double(batteryPercent), gear: snapshot.gear)
     }
+
+    /// Live accent color for the selected appearance.
+    var accentColor: Color { AccentPalette.color(named: accentName) }
     var odometerText: String { unit.formattedDistance(kilometers: snapshot.odometerKilometers) }
     var rideTimeText: String { unit.formattedRideTime(seconds: snapshot.rideTimeSeconds) }
 
@@ -363,6 +377,7 @@ final class ScooterStore {
         defaults.removeObject(forKey: "gogo.pairedPeripheral")
         defaults.removeObject(forKey: "gogo.pairedMAC")
         link?.disconnect()
+        usesBluetooth = false
     }
 
     private func attach(_ newLink: ScooterLink) {
@@ -615,6 +630,19 @@ final class ScooterStore {
     func setRealWorldRange(_ enabled: Bool) {
         realWorldRangeEnabled = enabled
         defaults.set(enabled, forKey: "gogo.realWorldRange")
+    }
+
+    // MARK: Appearance
+
+    func setAccent(_ name: String) {
+        accentName = name
+        defaults.set(name, forKey: "gogo.accent")
+        show("Accent color saved")
+    }
+
+    func setShowRangeChip(_ show: Bool) {
+        showRangeChip = show
+        defaults.set(show, forKey: "gogo.showRangeChip")
     }
 
     // MARK: Toast

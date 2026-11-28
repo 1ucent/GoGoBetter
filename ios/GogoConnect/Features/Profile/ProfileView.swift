@@ -51,7 +51,7 @@ struct ProfileView: View {
                 .overlay(alignment: .bottomTrailing) {
                     MaterialIcon(name: "photo_camera", size: 14, color: Tokens.Colors.bg)
                         .frame(width: 24, height: 24)
-                        .background(Circle().fill(Tokens.Colors.accent))
+                        .background(Circle().fill(store.accentColor))
                 }
             }
             .buttonStyle(.plain)
