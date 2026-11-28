@@ -190,7 +190,7 @@ struct RidePlanView: View {
                     if TripRecorder.shared.isLocationAuthorized {
                         UserAnnotation()
                     }
-                    if case .ready(let plan) = planner.state, let polyline = plan.routePolyline {
+                    if let polyline = planner.routePolyline {
                         MapPolyline(polyline)
                             .stroke(store.accentColor, lineWidth: 3)
                     }

@@ -23,12 +23,12 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
         var straightLineMeters: Double
         var ascentMeters: Double
         var descentMeters: Double
-        var routePolyline: MKPolyline?
         var points: [CLLocationCoordinate2D]
         var sampledElevations: [Double]
     }
 
     private(set) var state: State = .idle
+    private(set) var routePolyline: MKPolyline?
     private(set) var searchResults: [MKLocalSearchCompletion] = []
     private let completer = MKLocalSearchCompleter()
 
@@ -40,6 +40,7 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
 
     func reset() {
         state = .idle
+        routePolyline = nil
         searchResults = []
         completer.queryFragment = ""
     }
@@ -106,6 +107,7 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
                 if delta > 0 { ascent += delta } else { descent -= delta }
             }
 
+            routePolyline = route.polyline
             state = .ready(RidePlan(
                 destination: destination,
                 origin: origin.coordinate,
@@ -113,7 +115,6 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
                 straightLineMeters: origin.distance(from: CLLocation(latitude: destination.latitude, longitude: destination.longitude)),
                 ascentMeters: ascent,
                 descentMeters: descent,
-                routePolyline: route.polyline,
                 points: points,
                 sampledElevations: elevations ?? []
             ))
