@@ -25,6 +25,16 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
         var descentMeters: Double
         var points: [CLLocationCoordinate2D]
         var sampledElevations: [Double]
+
+        static func == (lhs: RidePlan, rhs: RidePlan) -> Bool {
+            lhs.destination.latitude == rhs.destination.latitude
+                && lhs.destination.longitude == rhs.destination.longitude
+                && lhs.origin.latitude == rhs.origin.latitude
+                && lhs.origin.longitude == rhs.origin.longitude
+                && lhs.routeDistanceMeters == rhs.routeDistanceMeters
+                && lhs.ascentMeters == rhs.ascentMeters
+                && lhs.descentMeters == rhs.descentMeters
+        }
     }
 
     private(set) var state: State = .idle
