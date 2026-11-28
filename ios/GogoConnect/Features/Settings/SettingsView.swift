@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var showPairing = false
     @State private var macDraft = ""
+    @State private var deviceNameDraft = ""
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -48,6 +49,8 @@ struct SettingsView: View {
                 }
 
                 section("Advanced") {
+                    deviceNameRow
+                    rowDivider
                     macRow
                 }
 
@@ -65,6 +68,7 @@ struct SettingsView: View {
         .onAppear {
             nameDraft = store.snapshot.name
             macDraft = store.pairedMAC ?? ""
+            deviceNameDraft = store.scooterBluetoothName ?? ""
         }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
@@ -261,6 +265,28 @@ struct SettingsView: View {
         .padding(Tokens.Space.s14)
     }
 
+    private var deviceNameRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s8) {
+            rowLabel(icon: "badge", title: "Scooter Bluetooth name")
+            TextField("e.g. GOGO_A10", text: Binding(
+                get: { deviceNameDraft },
+                set: { value in
+                    deviceNameDraft = value
+                    store.setScooterBluetoothName(value)
+                }
+            ))
+            .font(.system(size: Tokens.Fonts.body))
+            .autocorrectionDisabled()
+            .foregroundStyle(Tokens.Colors.text)
+
+            Text("The name your scooter advertises (see nRF Connect). The app keeps scanning and connects to the device whose name matches this automatically.")
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
     private var macRow: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s8) {
             rowLabel(icon: "dialpad", title: "Scooter MAC address")
@@ -278,7 +304,7 @@ struct SettingsView: View {
             .autocorrectionDisabled()
             .foregroundStyle(Tokens.Colors.text)
 
-            Text("Encrypted (v1) scooters need the Bluetooth address — iOS can't read it, so grab it from nRF Connect and paste it here. Leave blank for plain (v0) scooters.")
+            Text("Only needed for encrypted (v1) scooters — iOS can't read the address, so copy it from nRF Connect. Leave blank for plain (v0) scooters.")
                 .font(.system(size: Tokens.Fonts.caption))
                 .foregroundStyle(Tokens.Colors.textFaint)
                 .fixedSize(horizontal: false, vertical: true)

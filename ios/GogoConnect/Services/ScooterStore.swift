@@ -189,7 +189,8 @@ final class ScooterStore {
             defaults.set(identifier.uuidString, forKey: "gogo.pairedPeripheral")
         }
         let mac = defaults.string(forKey: "gogo.pairedMAC")
-        let bluetooth = BluetoothScooterLink(identifier: identifier, mac: mac)
+        let advertisedName = defaults.string(forKey: "gogo.scooterBluetoothName")
+        let bluetooth = BluetoothScooterLink(identifier: identifier, mac: mac, targetName: advertisedName)
         bluetooth.onResolved = { [weak self] resolved in
             self?.defaults.set(resolved.uuidString, forKey: "gogo.pairedPeripheral")
         }
@@ -208,6 +209,18 @@ final class ScooterStore {
 
     /// MAC used for v1 framing (from the account or entered by the user).
     var pairedMAC: String? { defaults.string(forKey: "gogo.pairedMAC") }
+
+    /// Advertised Bluetooth name the app should search for (from nRF Connect).
+    var scooterBluetoothName: String? { defaults.string(forKey: "gogo.scooterBluetoothName") }
+
+    func setScooterBluetoothName(_ name: String?) {
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty {
+            defaults.removeObject(forKey: "gogo.scooterBluetoothName")
+        } else {
+            defaults.set(trimmed, forKey: "gogo.scooterBluetoothName")
+        }
+    }
 
     // MARK: Account
 

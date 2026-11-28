@@ -29,6 +29,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
 
     private let targetIdentifier: UUID?
     private let mac: String?
+    private let targetName: String?
     private var central: CBCentralManager?
     private var peripheral: CBPeripheral?
     private var notifyCharacteristic: CBCharacteristic?
@@ -42,9 +43,10 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     private var notifyContinuation: CheckedContinuation<Void, Error>?
     private var pairingScan = false
 
-    init(identifier: UUID?, mac: String?) {
+    init(identifier: UUID?, mac: String?, targetName: String? = nil) {
         self.targetIdentifier = identifier
         self.mac = mac
+        self.targetName = targetName
         super.init()
     }
 
@@ -242,9 +244,20 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         }
 
         guard let pending = scanContinuation else { return }
+        guard matchesTargetName(name) else { return }
         scanContinuation = nil
         central.stopScan()
         pending.resume(returning: peripheral)
+    }
+
+    /// When the user gave the scooter's advertised name, only connect to a
+    /// peripheral whose name matches (case-insensitive; exact or contained).
+    private func matchesTargetName(_ name: String) -> Bool {
+        guard let targetName, !targetName.isEmpty else { return true }
+        let reported = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let target = targetName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !reported.isEmpty, reported != "unknown scooter", !target.isEmpty else { return false }
+        return reported == target || reported.contains(target)
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
