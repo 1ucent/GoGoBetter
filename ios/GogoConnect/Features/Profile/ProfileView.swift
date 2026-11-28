@@ -63,10 +63,10 @@ struct ProfileView: View {
             .buttonStyle(.plain)
 
             VStack(spacing: Tokens.Space.s4) {
-                Text(store.userEmail ?? "Not signed in")
+                Text(store.accountEmail ?? "Not signed in")
                     .font(.system(size: Tokens.Fonts.headline, weight: .semibold))
                     .foregroundStyle(Tokens.Colors.text)
-                Text(store.userEmail == nil
+                Text(store.accountEmail == nil
                      ? "Sign in to sync the scooter, trips and settings."
                      : "GOGO account")
                     .font(.system(size: Tokens.Fonts.caption))
@@ -74,20 +74,20 @@ struct ProfileView: View {
             }
 
             Button {
-                if store.userEmail == nil {
+                if store.accountEmail == nil {
                     showSignIn = true
                 } else {
-                    store.userEmail = nil
+                    store.signOut()
                 }
             } label: {
-                Text(store.userEmail == nil ? "Sign in with GOGO account" : "Sign out")
+                Text(store.accountEmail == nil ? "Sign in with GOGO account" : "Sign out")
                     .font(.system(size: Tokens.Fonts.body, weight: .semibold))
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
                     .background {
-                        Capsule().fill(store.userEmail == nil ? Tokens.Colors.accent : Tokens.Colors.surfaceStrong)
+                        Capsule().fill(store.accountEmail == nil ? Tokens.Colors.accent : Tokens.Colors.surfaceStrong)
                     }
-                    .foregroundStyle(store.userEmail == nil ? Tokens.Colors.bg : Tokens.Colors.text)
+                    .foregroundStyle(store.accountEmail == nil ? Tokens.Colors.bg : Tokens.Colors.text)
             }
             .buttonStyle(.plain)
         }

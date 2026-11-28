@@ -61,10 +61,10 @@ CI (GitHub Actions macOS runner) — add secrets `BUILD_CERTIFICATE_BASE64`,
 | `GogoKit` framing, auth table, telemetry, control payloads | **real**, mirrored byte-for-byte from the Android app and cross-checked against `tools/gogo_ble.py` |
 | Dashboard / settings / profile UI, liquid glass, tab bar | **real** |
 | `ScooterStore` (state, optimistic updates, rollback, unit conversion) | **real** |
-| Commands: lock, gear, headlight, zero start, units, regenerative mode | **real payloads**, currently delivered through `DemoScooterLink` |
+| Commands: lock, gear, headlight, zero start, units, regenerative mode | **real payloads**, sent through `ScooterSession` → `BluetoothScooterLink` (or the demo link in previews) |
 | Speed limiting | UI present but disabled + notice; `ControlCommand.build` throws `notImplemented` |
-| CoreBluetooth transport (`CBCentralManager`, FFF0/FFF1/FFF2, handshake state machine) | **next milestone** |
-| GOGO account network layer (`POST user/login` …) | **next milestone**; `LocalPreviewAuthService` keeps the flow demoable |
+| CoreBluetooth transport (`CBCentralManager`, FFF0/FFF1/FFF2, handshake state machine) | **implemented** (`BluetoothScooterLink` + `PairScooterView`) |
+| GOGO account network layer (`POST user/login` …) | **implemented** (`AccountClient` + `RemoteAuthService` + Keychain) |
 
 ## Design source of truth
 
@@ -74,6 +74,30 @@ CI (GitHub Actions macOS runner) — add secrets `BUILD_CERTIFICATE_BASE64`,
 * `../web/tokens.css`
 
 Never edit those two files by hand; change the JSON and re-run the generator.
+
+## Signing in
+
+Email + password only (SMS codes in the vendor app require an 11-digit China mobile number).
+
+```
+SignInView ──► ScooterStore.signIn(email:password:)
+                 └─► RemoteAuthService ──► AccountClient.login  →  POST user/login
+                       token  ──►  Keychain  (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
+                       then  GET user?version=1   (profile)
+                             GET bike/user/list    (scooters + BLE MAC)
+```
+
+* `AccountClient` (`GogoKit/Sources/GogoKit/AccountAPI.swift`) decodes the `{code,message,data}`
+  envelope and throws `AccountError`: `50022` → "Wrong email or password", `3001` → session expired.
+* On launch `ScooterStore.restoreSession()` re-validates the stored token; a `3001` signs the user out,
+  a network failure keeps the token for the next attempt.
+* After a successful sign-in the first scooter in `bike/user/list` supplies:
+  * `carName` → the dashboard pill (unless you renamed it yourself),
+  * `bluetooth` → `setPairedMAC`, which is what makes **v1 (encrypted) scooters usable on iOS**
+    (iOS cannot read a peripheral's MAC).
+* Token lives in the Keychain, email in `UserDefaults`; the password is never stored.
+* The localhost preview simulates sign-in (any valid-looking email) because a browser cannot call the
+  vendor API cross-origin — the app uses the real endpoint.
 
 ## Icons
 

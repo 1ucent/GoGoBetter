@@ -23,12 +23,20 @@ final class ScooterStore {
     var gearLimitEnabled = false
     var scooterImageData: Data?
     var profileImageData: Data?
-    var userEmail: String?
 
     private var link: ScooterLink?
     private var injectedLink: ScooterLink?
     private var pairingLink: BluetoothScooterLink?
     private let defaults = UserDefaults.standard
+    private let auth: AuthService
+    private let account = AccountClient()
+    private var sessionToken: String?
+
+    // MARK: Account
+
+    private(set) var accountEmail: String?
+    private(set) var isSigningIn = false
+    var isSignedIn: Bool { sessionToken != nil }
 
     // MARK: Pairing / transport
 
@@ -39,8 +47,11 @@ final class ScooterStore {
 
     var transportLabel: String { usesBluetooth ? "Bluetooth" : "Demo" }
 
-    init(link: ScooterLink? = nil) {
+    init(link: ScooterLink? = nil, auth: AuthService = RemoteAuthService()) {
         self.injectedLink = link
+        self.auth = auth
+        self.sessionToken = Keychain.readToken()
+        self.accountEmail = defaults.string(forKey: "gogo.accountEmail")
         if let saved = defaults.string(forKey: "gogo.unit"), let value = UnitSystem(rawValue: saved) {
             unit = value
         }
@@ -91,6 +102,7 @@ final class ScooterStore {
     // MARK: Lifecycle
 
     func start() async {
+        await restoreSession()
         if let injectedLink {
             attach(injectedLink)
             await injectedLink.connect()
@@ -141,6 +153,71 @@ final class ScooterStore {
             defaults.set(mac, forKey: "gogo.pairedMAC")
         } else {
             defaults.removeObject(forKey: "gogo.pairedMAC")
+        }
+    }
+
+    // MARK: Account
+
+    /// Signs in, keeps the bearer token in the Keychain, then pulls the profile
+    /// and the bound scooters (the list carries the MAC needed for v1 frames).
+    func signIn(email: String, password: String) async throws {
+        isSigningIn = true
+        defer { isSigningIn = false }
+
+        let session = try await auth.signIn(email: email, password: password)
+        sessionToken = session.token
+        Keychain.saveToken(session.token)
+        accountEmail = session.email
+        defaults.set(session.email, forKey: "gogo.accountEmail")
+        show("Signed in as \(session.email)")
+
+        await loadAccountData(token: session.token)
+    }
+
+    func signOut() {
+        sessionToken = nil
+        Keychain.deleteToken()
+        accountEmail = nil
+        defaults.removeObject(forKey: "gogo.accountEmail")
+        show("Signed out")
+    }
+
+    /// Validates a stored token on launch; code 3001 means it expired.
+    func restoreSession() async {
+        guard let token = sessionToken else { return }
+        do {
+            let user = try await account.user(token: token)
+            if let email = user.email, !email.isEmpty {
+                accountEmail = email
+                defaults.set(email, forKey: "gogo.accountEmail")
+            }
+            applyAccountScooters(try await account.scooters(token: token))
+        } catch let error as AccountError where error.isUnauthorised {
+            signOut()
+        } catch {
+            // Offline launch: keep the token and try again later.
+        }
+    }
+
+    private func loadAccountData(token: String) async {
+        do {
+            _ = try await account.user(token: token)
+            applyAccountScooters(try await account.scooters(token: token))
+        } catch let error as AccountError where error.isUnauthorised {
+            signOut()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    private func applyAccountScooters(_ scooters: [AccountScooter]) {
+        guard let scooter = scooters.first else { return }
+        if let mac = scooter.bluetooth, !mac.isEmpty {
+            setPairedMAC(mac)
+        }
+        if let name = scooter.carName, !name.isEmpty, !defaults.bool(forKey: "gogo.nameCustom") {
+            snapshot.name = name
+            defaults.set(name, forKey: "gogo.scooterName")
         }
     }
 
@@ -302,6 +379,7 @@ final class ScooterStore {
         guard !trimmed.isEmpty, trimmed != snapshot.name else { return }
         snapshot.name = trimmed
         defaults.set(trimmed, forKey: "gogo.scooterName")
+        defaults.set(true, forKey: "gogo.nameCustom")
         show("Name saved on this iPhone")
     }
 

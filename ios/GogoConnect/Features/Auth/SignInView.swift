@@ -10,8 +10,6 @@ struct SignInView: View {
     @State private var isWorking = false
     @State private var errorMessage: String?
 
-    private let auth: AuthService = LocalPreviewAuthService()
-
     var body: some View {
         ZStack {
             AppBackground()
@@ -106,6 +104,9 @@ struct SignInView: View {
                 Spacer()
             }
         }
+        .onAppear {
+            if email.isEmpty, let saved = store.accountEmail { email = saved }
+        }
     }
 
     private func field<Content: View>(
@@ -134,8 +135,7 @@ struct SignInView: View {
         isWorking = true
         defer { isWorking = false }
         do {
-            let session = try await auth.signIn(email: email, password: password)
-            store.userEmail = session.email
+            try await store.signIn(email: email, password: password)
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

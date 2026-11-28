@@ -1,4 +1,5 @@
 import Foundation
+import GogoKit
 
 /// Result of a GOGO account sign-in.
 struct AuthSession: Sendable, Equatable {
@@ -17,7 +18,7 @@ enum AuthError: LocalizedError, Equatable {
         case .invalidEmail: return "Enter a valid email address."
         case .weakPassword: return "Use at least 6 characters with upper case, lower case and a number."
         case .invalidCredentials: return "Wrong email or password."
-        case .notConfigured: return "Sign-in is not wired to the backend in this build."
+        case .notConfigured: return "Sign-in is not configured in this build."
         }
     }
 }
@@ -33,23 +34,29 @@ enum PasswordPolicy {
     }
 }
 
-/// Sign-in surface used by the UI.
-///
-/// `LocalPreviewAuthService` keeps the flow demoable end-to-end (and is what the
-/// localhost preview mirrors). The production implementation is a thin client for
-/// `POST user/login` -> `GET user?version=1` -> `GET bike/user/list`, exactly as
-/// documented in `docs/02-ACCOUNT-API.md`; it is intentionally not enabled until
-/// the network layer lands.
 protocol AuthService: Sendable {
     func signIn(email: String, password: String) async throws -> AuthSession
 }
 
+/// Real sign-in against `https://app.phantomgogo.com` (`POST user/login`).
+struct RemoteAuthService: AuthService {
+    var client: AccountClient = AccountClient()
+
+    func signIn(email: String, password: String) async throws -> AuthSession {
+        let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = try await client.login(email: trimmed, password: password)
+        return AuthSession(token: token, email: trimmed)
+    }
+}
+
+/// Offline stand-in used by previews and the simulator (never hits the network).
 struct LocalPreviewAuthService: AuthService {
     func signIn(email: String, password: String) async throws -> AuthSession {
-        try await Task.sleep(nanoseconds: 550_000_000)
+        try await Task.sleep(nanoseconds: 400_000_000)
         let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.contains("@"), trimmed.contains(".") else { throw AuthError.invalidEmail }
         guard !password.isEmpty else { throw AuthError.invalidCredentials }
         return AuthSession(token: "local-preview-token", email: trimmed)
     }
 }
+
