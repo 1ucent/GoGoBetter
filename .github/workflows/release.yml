@@ -75,11 +75,11 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: GoGoBetter-${TAG}-unsigned-ipa
+          name: GoGoBetter-${{ env.TAG }}-unsigned-ipa
           path: |
-            ios/out/GoGoBetter-${TAG}-unsigned.ipa
-            ios/out/GoGoBetter-${TAG}-app.zip
-            ios/out/GoGoBetter-${TAG}-unsigned.ipa.sha256
+            ios/out/GoGoBetter-${{ env.TAG }}-unsigned.ipa
+            ios/out/GoGoBetter-${{ env.TAG }}-app.zip
+            ios/out/GoGoBetter-${{ env.TAG }}-unsigned.ipa.sha256
           if-no-files-found: error
 
       - name: Publish GitHub release
