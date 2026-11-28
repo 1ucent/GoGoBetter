@@ -34,6 +34,11 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     private var peripheral: CBPeripheral?
     private var notifyCharacteristic: CBCharacteristic?
     private var writeCharacteristic: CBCharacteristic?
+    private var servicesToProbe = 0
+    private var servicesProbed = 0
+    private var discoveredServiceUUIDs: [String] = []
+    private var anyNotifyCharacteristic: CBCharacteristic?
+    private var anyWriteCharacteristic: CBCharacteristic?
     private var session: ScooterSession?
 
     private var powerContinuation: CheckedContinuation<Void, Error>?
@@ -181,22 +186,34 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     }
 
     private func discoverGATT(on peripheral: CBPeripheral) async throws {
+        servicesToProbe = 0
+        servicesProbed = 0
+        discoveredServiceUUIDs = []
+        anyNotifyCharacteristic = nil
+        anyWriteCharacteristic = nil
+        notifyCharacteristic = nil
+        writeCharacteristic = nil
+
         try await withCheckedThrowingContinuation { continuation in
             serviceContinuation = continuation
-            peripheral.discoverServices([Self.serviceUUID])
+            // Discover every service: the scooter is not guaranteed to use FFF0.
+            peripheral.discoverServices(nil)
         }
     }
 
-    /// Splits a frame to the write-without-response MTU.
+    /// Splits a frame to the write MTU, using write-without-response when the
+    /// characteristic supports it (the scooter's normal mode).
     private func write(_ frame: [UInt8], to peripheral: CBPeripheral) async throws {
         guard let characteristic = writeCharacteristic else {
             throw ScooterError.notConnected
         }
-        let mtu = max(20, peripheral.maximumWriteValueLength(for: .withoutResponse))
+        let type: CBCharacteristicWriteType =
+            characteristic.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
+        let mtu = max(20, peripheral.maximumWriteValueLength(for: type))
         var offset = 0
         while offset < frame.count {
             let end = min(offset + mtu, frame.count)
-            peripheral.writeValue(Data(frame[offset..<end]), for: characteristic, type: .withoutResponse)
+            peripheral.writeValue(Data(frame[offset..<end]), for: characteristic, type: type)
             offset = end
             if offset < frame.count {
                 try? await Task.sleep(nanoseconds: 15_000_000)
@@ -295,12 +312,22 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
             continuation.resume(throwing: error)
             return
         }
-        guard let service = peripheral.services?.first(where: { $0.uuid == Self.serviceUUID }) else {
+
+        let services = peripheral.services ?? []
+        guard !services.isEmpty else {
             serviceContinuation = nil
-            continuation.resume(throwing: ScooterError.protocolViolation("FFF0 service missing"))
+            continuation.resume(throwing: ScooterError.protocolViolation("the scooter exposed no GATT services"))
             return
         }
-        peripheral.discoverCharacteristics([Self.notifyUUID, Self.writeUUID], for: service)
+
+        discoveredServiceUUIDs = services.map(\.uuid.uuidString)
+        servicesToProbe = services.count
+        servicesProbed = 0
+
+        // Probe every service so we work with models that do not use FFF0/FFF1/FFF2.
+        for service in services {
+            peripheral.discoverCharacteristics(nil, for: service)
+        }
     }
 
     func peripheral(
@@ -308,34 +335,55 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         didDiscoverCharacteristicsFor service: CBService,
         error: Error?
     ) {
-        guard let continuation = serviceContinuation else { return }
-        if let error {
-            serviceContinuation = nil
-            continuation.resume(throwing: error)
-            return
-        }
+        guard serviceContinuation != nil else { return }
+        servicesProbed += 1
 
-        for characteristic in service.characteristics ?? [] {
-            switch characteristic.uuid {
-            case Self.notifyUUID:
-                notifyCharacteristic = characteristic
-            case Self.writeUUID:
-                writeCharacteristic = characteristic
-            default:
-                break
+        if error == nil, let characteristics = service.characteristics {
+            let preferred = service.uuid == Self.serviceUUID
+            let notify = characteristics.first(where: { Self.isNotifiable($0) })
+            let writable = characteristics.first(where: { Self.isWritable($0) })
+
+            if anyNotifyCharacteristic == nil { anyNotifyCharacteristic = notify }
+            if anyWriteCharacteristic == nil { anyWriteCharacteristic = writable }
+
+            // Prefer a notify + write pair on the same service (FFF0 wins ties).
+            if let notify, let writable, notifyCharacteristic == nil || preferred {
+                notifyCharacteristic = notify
+                writeCharacteristic = writable
             }
         }
 
+        guard servicesProbed >= servicesToProbe else { return }
+        finalizeGATT(on: peripheral)
+    }
+
+    private func finalizeGATT(on peripheral: CBPeripheral) {
+        guard let continuation = serviceContinuation else { return }
+        serviceContinuation = nil
+
+        // Fall back to a notify/write pair spread across different services.
+        if notifyCharacteristic == nil { notifyCharacteristic = anyNotifyCharacteristic }
+        if writeCharacteristic == nil { writeCharacteristic = anyWriteCharacteristic }
+
         guard let notify = notifyCharacteristic, writeCharacteristic != nil else {
-            serviceContinuation = nil
-            continuation.resume(throwing: ScooterError.protocolViolation("FFF1/FFF2 missing"))
+            let uuids = discoveredServiceUUIDs.isEmpty ? "none" : discoveredServiceUUIDs.joined(separator: ", ")
+            continuation.resume(throwing: ScooterError.protocolViolation(
+                "no notify/write characteristic found (services: \(uuids))"
+            ))
             return
         }
 
         // Wait for notifications to be live before the handshake starts.
         notifyContinuation = continuation
-        serviceContinuation = nil
         peripheral.setNotifyValue(true, for: notify)
+    }
+
+    private static func isNotifiable(_ characteristic: CBCharacteristic) -> Bool {
+        characteristic.properties.contains(.notify) || characteristic.properties.contains(.indicate)
+    }
+
+    private static func isWritable(_ characteristic: CBCharacteristic) -> Bool {
+        characteristic.properties.contains(.writeWithoutResponse) || characteristic.properties.contains(.write)
     }
 
     func peripheral(
