@@ -42,7 +42,7 @@ struct RootView: View {
                         .padding(.horizontal, Tokens.Space.s16)
                         .padding(.vertical, Tokens.Space.s10)
                         .glassSurface(cornerRadius: Tokens.Radii.pill)
-                        .padding(.bottom, Tokens.Space.s64)
+                        .padding(.bottom, 64)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
