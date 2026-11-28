@@ -432,3 +432,34 @@ bytes, and you must keep the 3 random bytes from the `0x03` reply as the new `CH
 `tools/gogo_ble.py` contains the complete, tested implementation; the framing helpers
 (`pack_v0`/`pack_v1`/`unpack_v0`/`unpack_v1`) import nothing BLE-specific, so they can be
 unit-tested standalone (see the self-test note in `tools/README.md`).
+
+## Discovery, pairing & the GATT profile (from the vendor app)
+
+Source of truth: `BleSearchVM` (scan/bind), `BleCore` (FastBle wrapper), `BleConnector` +
+`BaseConnector` (connect/notify/write), `DeviceVM` (connect loop), `BleConfig` / `BleUUID`.
+
+### How the official app finds a scooter
+- Scans with **no service filter** and only `setScanTimeOut(10000)` (10 s per cycle, then restarts).
+- Accepts a device only if its **advertised name** contains one of `LQ-`, `Hi-`, `megawheels-`
+  (`BleSearchVM.findDevice`). Everything else is ignored.
+- Parses the model from the name: split on `-`, take segment `[1]`; `[0:2]` = model code,
+  `[2]` = version letter. `Hi-` is special-cased to model code `A5`.
+- Then connects **by MAC address** (`BleManager.connect(mac)`), which comes from the account
+  (`CarDevice.bluetooth`). iOS never exposes a peripheral MAC, so iOS must match by name/UUID instead.
+
+### Connect & data path
+- `BleConfig(mac, autoNotify, txUuids, rxUuids)`: `txUuids` = notify (scooter → phone),
+  `rxUuids` = write (phone → scooter). Defaults `FFF0/FFF1` and `FFF0/FFF2`. Per-model overrides come
+  from `BleUUID` (`serverFTxUUID`, `serverTxUUID`, `serverFRxUUID`, `serverRxUUID`) via
+  `DeviceVM.createMeterConnector`.
+- On connect, `onConnectSuccess` enables notify for every `txUuids` entry; the app then runs the
+  handshake (`sendCheckVersion` → `sendAuth` → `sendTimingSync` → `sendFirmwareVersion`).
+- Writes: `BleManager.write(device, serviceUuid, uuid, data, split = false)` — the whole frame goes to
+  FastBle, which splits it to the negotiated MTU (`setSplitWriteNum(mtu)`).
+- Reconnect: `DeviceVM.connectInterval()` retries every `DEFAULT_TIMEOUT` (5 s) until connected.
+
+### What this means for iOS
+- Match the scooter by **advertised name** (see the prefix list above); there is no MAC to filter on.
+- Discover **all** services and use whatever notify/write pair the scooter exposes (do not assume `FFF0`).
+- The MAC is still required for **v1 frame encryption**, so it must be supplied (account or manually).
+

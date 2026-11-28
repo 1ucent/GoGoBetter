@@ -269,12 +269,23 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
 
     /// When the user gave the scooter's advertised name, only connect to a
     /// peripheral whose name matches (case-insensitive; exact or contained).
+    /// Names the vendor app accepts as a GOGO scooter (`BleSearchVM.findDevice`).
+    private static let scooterNamePrefixes = ["lq-", "hi-", "megawheels-"]
+
     private func matchesTargetName(_ name: String) -> Bool {
-        guard let targetName, !targetName.isEmpty else { return true }
         let reported = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let target = targetName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !reported.isEmpty, reported != "unknown scooter", !target.isEmpty else { return false }
-        return reported == target || reported.contains(target)
+        guard !reported.isEmpty, reported != "unknown scooter" else { return false }
+
+        let target = (targetName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !target.isEmpty, reported == target || reported.contains(target) {
+            return true
+        }
+        // Strong signal: the vendor app only pairs devices with these name prefixes.
+        if Self.scooterNamePrefixes.contains(where: { reported.contains($0) }) {
+            return true
+        }
+        // No explicit target name — keep the permissive fallback.
+        return target.isEmpty
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
