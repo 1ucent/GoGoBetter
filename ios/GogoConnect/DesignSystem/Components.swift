@@ -56,25 +56,31 @@ struct NamePill: View {
 
 struct BluetoothBadge: View {
     let connected: Bool
+    var pulsing: Bool = false
 
     var body: some View {
         ZStack {
             MaterialIcon(
                 name: "bluetooth",
                 size: 18,
-                color: connected ? Tokens.Colors.blue : Tokens.Colors.grey
+                color: connected || pulsing ? Tokens.Colors.blue : Tokens.Colors.grey
             )
 
-            if !connected {
+            if !connected && !pulsing {
                 Capsule()
                     .fill(Tokens.Colors.grey)
                     .frame(width: 19, height: 1.6)
                     .rotationEffect(.degrees(-45))
             }
         }
+        .opacity(pulsing ? 0.55 : 1)
+        .animation(
+            pulsing ? .easeInOut(duration: 0.65).repeatForever(autoreverses: true) : .default,
+            value: pulsing
+        )
         .frame(width: Tokens.Sizes.topButton, height: Tokens.Sizes.topButton)
         .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2)
-        .accessibilityLabel(connected ? "Bluetooth connected" : "Bluetooth disconnected")
+        .accessibilityLabel(connected ? "Bluetooth connected" : (pulsing ? "Pairing" : "Bluetooth disconnected"))
     }
 }
 
@@ -155,12 +161,36 @@ struct RangeLabel: View {
 
 // MARK: - Lock
 
-/// The centrepiece of the dashboard: a circular glass lock, blue while the
-/// scooter is locked and grey once it is open. It floats just right of the
-/// scooter's handlebar stem.
+/// The lock control's outline shape.
+enum LockShape: String, CaseIterable, Hashable {
+    case circle
+    case squircle
+    case rounded
+
+    var title: String {
+        switch self {
+        case .circle: return "Circle"
+        case .squircle: return "Squircle"
+        case .rounded: return "Rounded"
+        }
+    }
+
+    var shape: AnyShape {
+        switch self {
+        case .circle: return AnyShape(Circle())
+        case .squircle: return AnyShape(RoundedRectangle(cornerRadius: 42, style: .continuous))
+        case .rounded: return AnyShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+    }
+}
+
+/// The centrepiece of the dashboard: a glass lock, blue while the scooter is
+/// locked and grey once it is open. It floats just right of the scooter's
+/// handlebar stem. The outline shape is user-selectable.
 struct LockControl: View {
     let isLocked: Bool
     var isBusy: Bool = false
+    var shape: LockShape = .circle
     var action: () -> Void
 
     private var accent: Color { isLocked ? Tokens.Colors.blue : Tokens.Colors.grey }
@@ -168,8 +198,8 @@ struct LockControl: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle()
-                    .strokeBorder(accent.opacity(isLocked ? 0.28 : 0.10), lineWidth: 1)
+                shape.shape
+                    .stroke(accent.opacity(isLocked ? 0.28 : 0.10), lineWidth: 1)
                     .frame(width: Tokens.Sizes.lock + 12, height: Tokens.Sizes.lock + 12)
 
                 MaterialIcon(
@@ -178,13 +208,11 @@ struct LockControl: View {
                     color: isLocked ? Tokens.Colors.text : Tokens.Colors.textDim
                 )
                 .frame(width: Tokens.Sizes.lock, height: Tokens.Sizes.lock)
-                .glassSurface(
-                    tint: isLocked ? Tokens.Colors.blue.opacity(0.18) : Tokens.Colors.surface,
-                    cornerRadius: Tokens.Sizes.lock / 2,
-                    interactive: true
-                )
+                .background {
+                    shape.shape.fill(isLocked ? Tokens.Colors.blue.opacity(0.18) : Tokens.Colors.surface)
+                }
                 .overlay {
-                    Circle().strokeBorder(accent.opacity(isLocked ? 0.35 : 0.14), lineWidth: 1)
+                    shape.shape.stroke(accent.opacity(isLocked ? 0.35 : 0.14), lineWidth: 1)
                 }
                 .shadow(color: Tokens.Colors.shadow, radius: 14, y: 6)
 

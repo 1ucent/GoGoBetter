@@ -13,8 +13,19 @@ struct RootView: View {
                 LoginGateView()
                     .transition(.opacity)
             } else {
-                content
-                GlassTabBar(selection: $tab, store: store)
+                TabView(selection: $tab) {
+                    SettingsView()
+                        .tabItem { Label("Settings", systemImage: "gearshape.fill") }
+                        .tag(AppTab.settings)
+
+                    HomeView()
+                        .tabItem { Label("Home", systemImage: "house.fill") }
+                        .tag(AppTab.home)
+
+                    ProfileView()
+                        .tabItem { Label("Profile", systemImage: "person.fill") }
+                        .tag(AppTab.profile)
+                }
 
                 if let toast = store.toast {
                     Text(toast)
@@ -23,7 +34,7 @@ struct RootView: View {
                         .padding(.horizontal, Tokens.Space.s16)
                         .padding(.vertical, Tokens.Space.s10)
                         .glassSurface(cornerRadius: Tokens.Radii.pill)
-                        .padding(.bottom, Tokens.Sizes.tabbar + Tokens.Space.s24)
+                        .padding(.bottom, Tokens.Space.s64)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
@@ -44,18 +55,6 @@ struct RootView: View {
             Button("OK", role: .cancel) { store.lastError = nil }
         } message: {
             Text(store.lastError ?? "")
-        }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch tab {
-        case .home:
-            HomeView()
-        case .settings:
-            SettingsView()
-        case .profile:
-            ProfileView()
         }
     }
 }

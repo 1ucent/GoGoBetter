@@ -21,7 +21,7 @@ struct ProfileView: View {
             }
             .padding(.horizontal, Tokens.Space.s20)
             .padding(.top, Tokens.Space.s12)
-            .padding(.bottom, Tokens.Space.s56 + Tokens.Space.s40)
+            .padding(.bottom, Tokens.Space.s24)
         }
         .background(AppBackground())
         .onChange(of: avatarItem) { _, item in

@@ -45,6 +45,12 @@
     <string>Dark</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>GOGO Connect uses Bluetooth to talk to your scooter: lock and unlock it, read battery, range and ride data, and change its settings.</string>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>bluetooth-central</string>
+    </array>
     <key>NSBluetoothPeripheralUsageDescription</key>
     <string>GOGO Connect connects to your scooter over Bluetooth Low Energy.</string>
     <key>NSPhotoLibraryUsageDescription</key>

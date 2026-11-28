@@ -13,16 +13,13 @@ struct HomeView: View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
                 topBar
-                if !store.isConnected {
-                    connectionHint
-                }
                 hero
                 GradientDivider()
                 metrics
             }
             .padding(.horizontal, Tokens.Space.s20)
             .padding(.top, Tokens.Space.s8)
-            .padding(.bottom, Tokens.Space.s56 + Tokens.Space.s56)
+            .padding(.bottom, Tokens.Space.s24)
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDisabled(isCustomizing)
@@ -66,7 +63,7 @@ struct HomeView: View {
 
             Spacer(minLength: Tokens.Space.s4)
 
-            BluetoothBadge(connected: store.isConnected)
+            BluetoothBadge(connected: store.isConnected, pulsing: store.isTryingToConnect)
             BatteryBadge(percent: store.batteryPercent, showPercent: store.showBatteryPercent, connected: store.isConnected)
             if store.showRangeChip {
                 RangeLabel(text: store.rangeText)
@@ -75,18 +72,6 @@ struct HomeView: View {
     }
 
     // MARK: Hero
-
-    private var connectionHint: some View {
-        Text(store.connectionStatusText)
-            .font(.system(size: Tokens.Fonts.caption, weight: .medium))
-            .foregroundStyle(Tokens.Colors.textDim)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Tokens.Space.s10)
-            .padding(.horizontal, Tokens.Space.s14)
-            .glassSurface(cornerRadius: Tokens.Radii.chip)
-            .padding(.bottom, Tokens.Space.s4)
-            .multilineTextAlignment(.center)
-    }
 
     private var hero: some View {
         GeometryReader { proxy in
@@ -100,7 +85,11 @@ struct HomeView: View {
                     .simultaneousGesture(dragGesture(for: .scooter, in: size))
 
                 // Just right of the scooter's stem (stem spans ~29-40% of the artwork).
-                LockControl(isLocked: store.isLocked, isBusy: store.isBusy) {
+                LockControl(
+                    isLocked: store.isLocked,
+                    isBusy: store.isBusy,
+                    shape: LockShape(rawValue: store.lockShape) ?? .circle
+                ) {
                     if !isCustomizing { Task { await store.toggleLock() } }
                 }
                 .scaleEffect(store.lockScale)
@@ -126,7 +115,36 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity)
         .shadow(color: Tokens.Colors.shadow, radius: 26, y: 18)
+        .modifier(ScooterImageStyle(
+            border: store.scooterImageBorder,
+            rounded: store.scooterImageRounded,
+            borderColor: store.accentColor
+        ))
         .accessibilityHidden(true)
+    }
+
+    /// Applies the user's scooter-image style (border + rounded corners).
+    struct ScooterImageStyle: ViewModifier {
+        let border: Bool
+        let rounded: Bool
+        let borderColor: Color
+
+        func body(content: Content) -> some View {
+            let radius: CGFloat = rounded ? 28 : 0
+            if border || rounded {
+                content
+                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                    .overlay {
+                        if border {
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .strokeBorder(borderColor, lineWidth: 2)
+                        }
+                    }
+                    .padding(border ? Tokens.Space.s4 : 0)
+            } else {
+                content
+            }
+        }
     }
 
     private func dragGesture(for element: HeroElement, in size: CGSize) -> some Gesture {

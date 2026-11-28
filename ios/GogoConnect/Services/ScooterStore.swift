@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Observation
 import UIKit
+import ActivityKit
 import GogoKit
 
 /// Single source of truth for the dashboard and settings screen.
@@ -56,10 +57,34 @@ final class ScooterStore {
     /// Show the range chip in the Home top bar.
     var showRangeChip: Bool = true
 
+    // MARK: Security
+
+    /// Lock the scooter when the phone walks away from it (RSSI-based).
+    var autoLockEnabled: Bool = true
+
+    /// Unlock automatically whenever the scooter reconnects.
+    var autoUnlockOnConnect: Bool = true
+
+    // MARK: Hero style
+
+    /// Lock outline shape (`LockShape` raw value).
+    var lockShape: String = "circle"
+
+    /// Style flags for the custom scooter image.
+    var scooterImageBorder: Bool = false
+    var scooterImageRounded: Bool = false
+
+    // MARK: Background
+
+    /// Custom app background image (cropped to fill).
+    var backgroundImageData: Data?
+
     private var link: ScooterLink?
     private var injectedLink: ScooterLink?
     private var pairingLink: BluetoothScooterLink?
     private var autoPairTask: Task<Void, Never>?
+    private var liveActivity: Activity<ScooterActivityAttributes>?
+    private var lowRSSICount = 0
     private let defaults = UserDefaults.standard
     private let auth: AuthService
     private let account = AccountClient()
@@ -131,6 +156,13 @@ final class ScooterStore {
         if defaults.object(forKey: "gogo.realWorldRange") != nil { realWorldRangeEnabled = defaults.bool(forKey: "gogo.realWorldRange") }
         if let saved = defaults.string(forKey: "gogo.accent") { accentName = saved }
         if defaults.object(forKey: "gogo.showRangeChip") != nil { showRangeChip = defaults.bool(forKey: "gogo.showRangeChip") }
+        if defaults.object(forKey: "gogo.autoLock") != nil { autoLockEnabled = defaults.bool(forKey: "gogo.autoLock") }
+        if defaults.object(forKey: "gogo.autoUnlock") != nil { autoUnlockOnConnect = defaults.bool(forKey: "gogo.autoUnlock") }
+        if let shape = defaults.string(forKey: "gogo.lockShape") { lockShape = shape }
+        if defaults.object(forKey: "gogo.scooterImageBorder") != nil { scooterImageBorder = defaults.bool(forKey: "gogo.scooterImageBorder") }
+        if defaults.object(forKey: "gogo.scooterImageRounded") != nil { scooterImageRounded = defaults.bool(forKey: "gogo.scooterImageRounded") }
+        backgroundImageData = try? Data(contentsOf: Self.backgroundURL)
+        ScooterActivityBridge.shared.store = self
     }
 
     /// Where the custom scooter photo is kept (survives relaunches).
@@ -143,6 +175,12 @@ final class ScooterStore {
     static var profileImageURL: URL {
         let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         return directory.appendingPathComponent("profile.jpg")
+    }
+
+    /// Where the custom background is kept (survives relaunches).
+    static var backgroundURL: URL {
+        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return directory.appendingPathComponent("background.jpg")
     }
 
     /// Custom photo for the dashboard hero, when the user picked one.
@@ -158,6 +196,7 @@ final class ScooterStore {
     // MARK: Derived values
 
     var isConnected: Bool { connection.isConnected }
+    var isTryingToConnect: Bool { connection == .scanning || connection == .connecting }
     var batteryPercent: Int { snapshot.batteryPercent }
     var isLocked: Bool { snapshot.isLocked }
     var rangeText: String {
@@ -221,6 +260,9 @@ final class ScooterStore {
             if let discoveredMAC {
                 self.defaults.set(discoveredMAC, forKey: "gogo.pairedMAC")
             }
+        }
+        bluetooth.onRSSI = { [weak self] rssi in
+            self?.handleRSSI(rssi)
         }
         attach(bluetooth)
         await bluetooth.connect()
@@ -384,11 +426,27 @@ final class ScooterStore {
         link = newLink
         newLink.onState = { [weak self] state in
             guard let self else { return }
+            let wasConnected = self.connection.isConnected
             self.connection = state
-            if case .failed(let reason) = state {
+            switch state {
+            case .failed(let reason):
+                if self.lastConnectionError != reason {
+                    self.show(reason)
+                }
                 self.lastConnectionError = reason
-            } else if state == .connected {
+            case .connected:
                 self.lastConnectionError = nil
+                self.startLiveActivity()
+                if !wasConnected, self.autoUnlockOnConnect {
+                    Task { [weak self] in
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        await self?.unlock()
+                    }
+                }
+            case .disconnected:
+                self.endLiveActivity()
+            default:
+                break
             }
         }
         newLink.onEvent = { [weak self] event in
@@ -400,6 +458,7 @@ final class ScooterStore {
         autoPairTask?.cancel()
         autoPairTask = nil
         lastConnectionError = nil
+        endLiveActivity()
         link?.disconnect()
         connection = .disconnected
     }
@@ -452,7 +511,11 @@ final class ScooterStore {
         if let value = update.rideTimeSeconds { snapshot.rideTimeSeconds = value }
         if let value = update.speedKph { snapshot.speedKph = value }
         if let value = update.gear { snapshot.gear = value }
-        if let value = update.isLocked { snapshot.isLocked = value }
+        if let value = update.isLocked {
+            let changed = value != snapshot.isLocked
+            snapshot.isLocked = value
+            if changed { updateLiveActivity() }
+        }
         if let value = update.headlightOn { snapshot.headlightOn = value }
         if let value = update.cruiseOn { snapshot.cruiseOn = value }
         if let value = update.moodLightOn { snapshot.moodLightOn = value }
@@ -469,6 +532,25 @@ final class ScooterStore {
         await perform({ try await $0.send(.lock(next)) }, success: next ? "Locked" : "Unlocked") { [weak self] in
             self?.snapshot.isLocked = !next
         }
+        updateLiveActivity()
+    }
+
+    func lock() async {
+        guard !snapshot.isLocked else { return }
+        snapshot.isLocked = true
+        await perform({ try await $0.send(.lock(true)) }, success: "Locked") { [weak self] in
+            self?.snapshot.isLocked = false
+        }
+        updateLiveActivity()
+    }
+
+    func unlock() async {
+        guard snapshot.isLocked else { return }
+        snapshot.isLocked = false
+        await perform({ try await $0.send(.lock(false)) }, success: "Unlocked") { [weak self] in
+            self?.snapshot.isLocked = true
+        }
+        updateLiveActivity()
     }
 
     func cycleGear() async {
@@ -643,6 +725,82 @@ final class ScooterStore {
     func setShowRangeChip(_ show: Bool) {
         showRangeChip = show
         defaults.set(show, forKey: "gogo.showRangeChip")
+    }
+
+    // MARK: Security
+
+    func setAutoLock(_ enabled: Bool) {
+        autoLockEnabled = enabled
+        defaults.set(enabled, forKey: "gogo.autoLock")
+    }
+
+    func setAutoUnlock(_ enabled: Bool) {
+        autoUnlockOnConnect = enabled
+        defaults.set(enabled, forKey: "gogo.autoUnlock")
+    }
+
+    /// Called with every RSSI sample while connected; locks after a few weak reads.
+    func handleRSSI(_ rssi: Int) {
+        guard autoLockEnabled, isConnected, !snapshot.isLocked else {
+            lowRSSICount = 0
+            return
+        }
+        if rssi < -80 {
+            lowRSSICount += 1
+            if lowRSSICount >= 3 {
+                lowRSSICount = 0
+                Task { await lock() }
+            }
+        } else {
+            lowRSSICount = 0
+        }
+    }
+
+    // MARK: Hero style
+
+    func setLockShape(_ shape: String) {
+        lockShape = shape
+        defaults.set(shape, forKey: "gogo.lockShape")
+    }
+
+    func setScooterImageBorder(_ on: Bool) {
+        scooterImageBorder = on
+        defaults.set(on, forKey: "gogo.scooterImageBorder")
+    }
+
+    func setScooterImageRounded(_ on: Bool) {
+        scooterImageRounded = on
+        defaults.set(on, forKey: "gogo.scooterImageRounded")
+    }
+
+    // MARK: Background
+
+    func setBackgroundImage(_ data: Data) {
+        let normalized = Self.normalizedJPEG(data, maxSide: 1600) ?? data
+        backgroundImageData = normalized
+        try? normalized.write(to: Self.backgroundURL, options: .atomic)
+        show("Background saved")
+    }
+
+    // MARK: Live Activity
+
+    func startLiveActivity() {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let attributes = ScooterActivityAttributes(scooterName: snapshot.name)
+        let state = ScooterActivityAttributes.ContentState(isLocked: snapshot.isLocked, scooterName: snapshot.name)
+        liveActivity = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil))
+    }
+
+    func updateLiveActivity() {
+        guard let liveActivity else { return }
+        let state = ScooterActivityAttributes.ContentState(isLocked: snapshot.isLocked, scooterName: snapshot.name)
+        Task { await liveActivity.update(.init(state: state, staleDate: nil)) }
+    }
+
+    func endLiveActivity() {
+        guard let liveActivity else { return }
+        Task { await liveActivity.end(nil, dismissalPolicy: .immediate) }
+        self.liveActivity = nil
     }
 
     // MARK: Toast

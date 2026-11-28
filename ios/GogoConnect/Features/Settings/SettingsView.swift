@@ -7,6 +7,7 @@ struct SettingsView: View {
 
     @State private var nameDraft = ""
     @State private var photoItem: PhotosPickerItem?
+    @State private var backgroundItem: PhotosPickerItem?
     @State private var showPairing = false
     @State private var macDraft = ""
     @State private var deviceNameDraft = ""
@@ -37,8 +38,22 @@ struct SettingsView: View {
                     realRangeRow
                 }
 
+                section("Dashboard") {
+                    lockShapeRow
+                    rowDivider
+                    scooterImageStyleRow
+                }
+
+                section("Security") {
+                    autoLockRow
+                    rowDivider
+                    autoUnlockRow
+                }
+
                 section("App") {
                     accentRow
+                    rowDivider
+                    backgroundRow
                     rowDivider
                     unitRow
                     rowDivider
@@ -71,7 +86,7 @@ struct SettingsView: View {
             }
             .padding(.horizontal, Tokens.Space.s20)
             .padding(.top, Tokens.Space.s12)
-            .padding(.bottom, Tokens.Space.s56 + Tokens.Space.s40)
+            .padding(.bottom, Tokens.Space.s24)
         }
         .background(AppBackground())
         .onAppear {
@@ -87,6 +102,14 @@ struct SettingsView: View {
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self) {
                     store.setScooterImage(data)
+                }
+            }
+        }
+        .onChange(of: backgroundItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    store.setBackgroundImage(data)
                 }
             }
         }
@@ -250,6 +273,102 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 }
             }
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var backgroundRow: some View {
+        PhotosPicker(selection: $backgroundItem, matching: .images) {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "wallpaper", title: "App background")
+                Spacer()
+                Text(store.backgroundImageData == nil ? "Choose" : "Change")
+                    .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                    .foregroundStyle(store.accentColor)
+                MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
+            }
+            .padding(Tokens.Space.s14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var lockShapeRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s12) {
+            rowLabel(icon: "lock", title: "Lock shape")
+            GlassSegmented(
+                options: LockShape.allCases,
+                selection: LockShape(rawValue: store.lockShape) ?? .circle,
+                label: { $0.title },
+                accent: store.accentColor
+            ) { shape in
+                store.setLockShape(shape.rawValue)
+            }
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var scooterImageStyleRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s8) {
+            rowLabel(icon: "image", title: "Scooter image style")
+            Toggle(isOn: Binding(
+                get: { store.scooterImageRounded },
+                set: { store.setScooterImageRounded($0) }
+            )) {
+                Text("Rounded corners")
+                    .font(.system(size: Tokens.Fonts.caption))
+                    .foregroundStyle(Tokens.Colors.textDim)
+            }
+            .tint(store.accentColor)
+            Toggle(isOn: Binding(
+                get: { store.scooterImageBorder },
+                set: { store.setScooterImageBorder($0) }
+            )) {
+                Text("Border")
+                    .font(.system(size: Tokens.Fonts.caption))
+                    .foregroundStyle(Tokens.Colors.textDim)
+            }
+            .tint(store.accentColor)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var autoLockRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s8) {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "lock", title: "Auto lock when away")
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { store.autoLockEnabled },
+                    set: { store.setAutoLock($0) }
+                ))
+                .labelsHidden()
+                .tint(store.accentColor)
+            }
+            Text("Locks the scooter automatically when you walk away from it (Bluetooth signal drops).")
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var autoUnlockRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s8) {
+            HStack(spacing: Tokens.Space.s12) {
+                rowLabel(icon: "lock_open", title: "Auto unlock on connect")
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { store.autoUnlockOnConnect },
+                    set: { store.setAutoUnlock($0) }
+                ))
+                .labelsHidden()
+                .tint(store.accentColor)
+            }
+            Text("Unlocks the scooter whenever the phone reconnects to it.")
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Tokens.Space.s14)
     }

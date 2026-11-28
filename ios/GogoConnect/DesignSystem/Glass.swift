@@ -1,11 +1,24 @@
 import SwiftUI
+import UIKit
 
-/// AMOLED canvas: true black, no colour blooms. A faint hairline at the top
-/// keeps the status-bar area from feeling like a void.
+/// AMOLED canvas with an optional user-chosen background image, cropped to fill
+/// and dimmed so the dashboard stays readable.
 struct AppBackground: View {
+    @Environment(ScooterStore.self) private var store: ScooterStore?
+
     var body: some View {
         ZStack(alignment: .top) {
             Color.black
+
+            if let store, let data = store.backgroundImageData, let image = UIImage(data: data) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .clipped()
+                    .overlay(Color.black.opacity(0.86))
+                    .allowsHitTesting(false)
+            }
+
             LinearGradient(
                 colors: [Tokens.Colors.surface, .clear],
                 startPoint: .top,

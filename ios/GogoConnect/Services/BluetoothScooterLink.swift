@@ -25,6 +25,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     var onState: ((ConnectionState) -> Void)?
     var onDiscovered: ((Discovered) -> Void)?
     var onResolved: ((UUID, String?) -> Void)?
+    var onRSSI: ((Int) -> Void)?
 
     var protocolVersion: Int { session?.protocolVersion ?? 0 }
 
@@ -50,6 +51,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     private var notifySuccessCount = 0
     private var primaryNotifyOK = false
     private var session: ScooterSession?
+    private var rssiTask: Task<Void, Never>?
 
     private var powerContinuation: CheckedContinuation<Void, Error>?
     private var scanContinuation: CheckedContinuation<CBPeripheral, Error>?
@@ -109,6 +111,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
 
             try await session.handshake()
             session.startPolling()
+            startRSSIPolling()
             onState?(.connected)
         } catch {
             onState?(.failed(error.localizedDescription))
@@ -120,6 +123,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
         session?.stop()
         session = nil
         central?.stopScan()
+        stopRSSIPolling()
 
         // Fail anything waiting so a replaced link can deallocate cleanly.
         if let pending = powerContinuation {
@@ -182,6 +186,24 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     func stopPairingScan() {
         pairingScan = false
         central?.stopScan()
+    }
+
+    // MARK: RSSI (proximity for auto-lock)
+
+    private func startRSSIPolling() {
+        stopRSSIPolling()
+        rssiTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self, let peripheral = self.peripheral else { return }
+                peripheral.readRSSI()
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+            }
+        }
+    }
+
+    private func stopRSSIPolling() {
+        rssiTask?.cancel()
+        rssiTask = nil
     }
 
     // MARK: Power / discovery
@@ -535,6 +557,15 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         } else {
             continuation?.resume(throwing: error ?? ScooterError.notConnected)
         }
+    }
+
+    func peripheral(
+        _ peripheral: CBPeripheral,
+        didReadRSSI RSSI: NSNumber,
+        error: Error?
+    ) {
+        guard error == nil else { return }
+        onRSSI?(RSSI.intValue)
     }
 
     func peripheral(
