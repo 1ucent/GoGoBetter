@@ -477,6 +477,9 @@ Validated against a real **`LQ-AC200F5`** (JH2/YT2 controller, meter `V0.1.7`, c
   v1 checksum.
 - Replies arrive on **FFF1**; write to **FFF2** (`write-without-response`). `FFF3` is a second notify
   channel this model does not use.
+- The scooter advertises its **MAC in manufacturer-specific data** (company `0xFFFF`, then the six
+  address bytes). `BluetoothScooterLink` reads it from `CBAdvertisementDataManufacturerDataKey`, so the
+  v1 framer gets the MAC automatically and the user does not have to type it.
 - Verified read-only sequence: version (v1) → auth (3 rounds) → time sync → firmware → params groups
   1/2/3. `tools/gogo_ble.py dump` prints the decoded telemetry.
 

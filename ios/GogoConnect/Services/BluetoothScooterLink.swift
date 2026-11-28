@@ -23,13 +23,15 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
     var onEvent: ((ScooterEvent) -> Void)?
     var onState: ((ConnectionState) -> Void)?
     var onDiscovered: ((Discovered) -> Void)?
-    var onResolved: ((UUID) -> Void)?
+    var onResolved: ((UUID, String?) -> Void)?
 
     var protocolVersion: Int { session?.protocolVersion ?? 0 }
 
     private let targetIdentifier: UUID?
     private let mac: String?
     private let targetName: String?
+    /// MAC recovered from the advertisement's manufacturer data (company 0xFFFF).
+    private var advertisedMAC: String?
     private let explicitServiceUUID: CBUUID?
     private let explicitNotifyUUID: CBUUID?
     private let explicitWriteUUID: CBUUID?
@@ -82,13 +84,14 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
             try await ensurePoweredOn()
             let peripheral = try await resolvePeripheral()
             self.peripheral = peripheral
-            onResolved?(peripheral.identifier)
+            onResolved?(peripheral.identifier, advertisedMAC)
             peripheral.delegate = self
 
             try await connect(peripheral)
             try await discoverGATT(on: peripheral)
 
-            let session = ScooterSession(mac: mac) { [weak self] frame in
+            // Prefer the MAC the scooter advertises; fall back to the stored one.
+            let session = ScooterSession(mac: advertisedMAC ?? mac) { [weak self] frame in
                 guard let self, let peripheral = self.peripheral else {
                     throw ScooterError.notConnected
                 }
@@ -278,6 +281,10 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
             ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String
             ?? "Unknown scooter"
 
+        if let mac = Self.macFromAdvertisement(advertisementData) {
+            advertisedMAC = mac
+        }
+
         if pairingScan {
             onDiscovered?(Discovered(id: peripheral.identifier, name: name, rssi: RSSI.intValue))
             return
@@ -288,6 +295,25 @@ extension BluetoothScooterLink: @preconcurrency CBCentralManagerDelegate, @preco
         scanContinuation = nil
         central.stopScan()
         pending.resume(returning: peripheral)
+    }
+
+    /// The scooter advertises its MAC in manufacturer-specific data as company
+    /// 0xFFFF followed by the six address bytes. iOS cannot read the MAC
+    /// directly, so this is how the v1 framer gets it.
+    private static func macFromAdvertisement(_ advertisementData: [String: Any]) -> String? {
+        guard let data = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data else {
+            return nil
+        }
+        let bytes = [UInt8](data)
+        let macBytes: [UInt8]
+        if bytes.count >= 8, bytes[0] == 0xFF, bytes[1] == 0xFF {
+            macBytes = Array(bytes[2..<8])
+        } else if bytes.count == 6 {
+            macBytes = bytes
+        } else {
+            return nil
+        }
+        return macBytes.map { String(format: "%02X", $0) }.joined(separator: ":")
     }
 
     /// When the user gave the scooter's advertised name, only connect to a

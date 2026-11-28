@@ -198,20 +198,31 @@ final class ScooterStore {
             notifyUUID: defaults.string(forKey: "gogo.bleNotifyUUID"),
             writeUUID: defaults.string(forKey: "gogo.bleWriteUUID")
         )
-        bluetooth.onResolved = { [weak self] resolved in
-            self?.defaults.set(resolved.uuidString, forKey: "gogo.pairedPeripheral")
+        bluetooth.onResolved = { [weak self] resolved, discoveredMAC in
+            guard let self else { return }
+            self.defaults.set(resolved.uuidString, forKey: "gogo.pairedPeripheral")
+            if let discoveredMAC {
+                self.defaults.set(discoveredMAC, forKey: "gogo.pairedMAC")
+            }
         }
         attach(bluetooth)
         await bluetooth.connect()
     }
 
-    /// MAC from the GOGO account (`CarDevice.bluetooth`); required for v1 scooters.
+    /// MAC from the account, the advertisement, or manual entry; v1 framing needs it.
     func setPairedMAC(_ mac: String?) {
-        if let mac, !mac.isEmpty {
-            defaults.set(mac, forKey: "gogo.pairedMAC")
-        } else {
+        let hex = (mac ?? "").uppercased().filter { $0.isHexDigit }
+        guard !hex.isEmpty else {
             defaults.removeObject(forKey: "gogo.pairedMAC")
+            return
         }
+        guard hex.count == 12 else { return }  // ignore partial input
+        let pairs = stride(from: 0, to: 12, by: 2).map { offset -> String in
+            let start = hex.index(hex.startIndex, offsetBy: offset)
+            let end = hex.index(start, offsetBy: 2)
+            return String(hex[start..<end])
+        }
+        defaults.set(pairs.joined(separator: ":"), forKey: "gogo.pairedMAC")
     }
 
     /// MAC used for v1 framing (from the account or entered by the user).

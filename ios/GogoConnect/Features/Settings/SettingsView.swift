@@ -302,9 +302,7 @@ struct SettingsView: View {
                 get: { macDraft },
                 set: { value in
                     macDraft = value
-                    if value.isEmpty || value.filter({ $0 == ":" }).count == 5 {
-                        store.setPairedMAC(value)
-                    }
+                    store.setPairedMAC(value)
                 }
             ))
             .font(.system(size: Tokens.Fonts.body, design: .monospaced))
