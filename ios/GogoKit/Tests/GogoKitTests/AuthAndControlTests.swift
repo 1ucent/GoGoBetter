@@ -17,13 +17,13 @@ final class AuthAndControlTests: XCTestCase {
     }
 
     func testAuthReplyInterpretation() {
-        let ok = AuthChallenge.interpretReply([1, 3, 0x11, 0x22, 0x33])
+        let ok = AuthChallenge.interpretReply([0, 3, 0x11, 0x22, 0x33])
         XCTAssertTrue(ok.ok)
         XCTAssertEqual(ok.sort, 3)
         XCTAssertEqual(ok.sessionKey, [0x11, 0x22, 0x33])
 
-        XCTAssertFalse(AuthChallenge.interpretReply([0]).ok)
-        XCTAssertNil(AuthChallenge.interpretReply([1]).sessionKey)
+        XCTAssertFalse(AuthChallenge.interpretReply([1]).ok)
+        XCTAssertNil(AuthChallenge.interpretReply([0]).sessionKey)
     }
 
     func testSpeedLimitIsRefused() {

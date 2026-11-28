@@ -463,3 +463,20 @@ Source of truth: `BleSearchVM` (scan/bind), `BleCore` (FastBle wrapper), `BleCon
 - Discover **all** services and use whatever notify/write pair the scooter exposes (do not assume `FFF0`).
 - The MAC is still required for **v1 frame encryption**, so it must be supplied (account or manually).
 
+## v1-only scooters (LQ-AC* / A10) & the auth success byte
+
+Validated against a real **`LQ-AC200F5`** (JH2/YT2 controller, meter `V0.1.7`, controller `V1.0.9`):
+
+- The scooter **ignores v0 frames entirely**. The version check (`0x0C`) must be sent with **v1
+  framing** (`head = ~xor(mac)`, default key); it then replies `0x0D` with version `08 01` (= 2049).
+  `ScooterSession.handshake()` retries the version check with v1 framing when the v0 attempt times out
+  (this needs the MAC — iOS can't read it, so it comes from the account or the Advanced field).
+- **Auth success is `payload[0] == 0`**, not `1`
+  (`CommonMeterProcessor.process`: `success = (frame[dataPos] & 0xFF) == 0`). Each reply is
+  `[0x00, sort, key0, key1, key2]`; the final round (sort 3) returns the 3-byte key that re-keys the
+  v1 checksum.
+- Replies arrive on **FFF1**; write to **FFF2** (`write-without-response`). `FFF3` is a second notify
+  channel this model does not use.
+- Verified read-only sequence: version (v1) → auth (3 rounds) → time sync → firmware → params groups
+  1/2/3. `tools/gogo_ble.py dump` prints the decoded telemetry.
+

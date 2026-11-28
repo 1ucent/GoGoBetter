@@ -130,9 +130,22 @@ public final class ScooterSession {
         sessionKey = FrameCodec.defaultKey
         decoder.setSession(version: 0, key: sessionKey)
 
+        var versionAnswered = false
         if let reply = try? await request(.version, expect: .versionReply, timeout: 1.5) {
             protocolVersion = reply.count >= 2 ? (Int(reply[0]) << 8) | Int(reply[1]) : 0
+            versionAnswered = true
             decoder.setSession(version: protocolVersion, key: sessionKey)
+        }
+
+        // Some scooters (e.g. LQ-AC* / A10) are v1-only and silently ignore v0
+        // frames. Retry the version check with v1 framing when the MAC is known.
+        if !versionAnswered, mac != nil {
+            protocolVersion = 1
+            decoder.setSession(version: 1, key: sessionKey)
+            if let reply = try? await request(.version, expect: .versionReply, timeout: 1.5) {
+                protocolVersion = reply.count >= 2 ? (Int(reply[0]) << 8) | Int(reply[1]) : 0
+                decoder.setSession(version: protocolVersion, key: sessionKey)
+            }
         }
 
         var round = 1

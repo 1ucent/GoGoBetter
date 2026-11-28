@@ -364,11 +364,23 @@ class ScooterSession:
         self.key = bytes(DEFAULT_KEY)
 
         await self.send(CMD_VERSION)
+        answered = False
         try:
             _, p = await self.recv(2.0, {CMD_VERSION_REPLY})
             self.version = ((p[0] << 8) | p[1]) if len(p) >= 2 else 0
+            answered = True
         except asyncio.TimeoutError:
             self.version = 0
+        if not answered:
+            # v1-only scooters ignore v0 frames; retry with v1 framing.
+            self.version = 1
+            await self.send(CMD_VERSION)
+            try:
+                _, p = await self.recv(2.0, {CMD_VERSION_REPLY})
+                self.version = ((p[0] << 8) | p[1]) if len(p) >= 2 else 0
+                answered = True
+            except asyncio.TimeoutError:
+                self.version = 0
         self.log("protocol version %d" % self.version)
 
         sort = 1
@@ -376,7 +388,7 @@ class ScooterSession:
         while sort <= 3:
             await self.send(CMD_AUTH, self._auth_payload(sort))
             _, p = await self.recv(2.0, {CMD_AUTH_REPLY})
-            if not p or p[0] != 1:
+            if not p or p[0] != 0:
                 raise RuntimeError("scooter rejected authentication")
             if len(p) <= 1:              # protocol v0 answers with a single byte
                 authed = True

@@ -42,7 +42,8 @@ public enum AuthChallenge {
     ///   the three session bytes that re-key the v1 checksum.
     public static func interpretReply(_ payload: [UInt8]) -> (ok: Bool, sort: Int?, sessionKey: [UInt8]?) {
         guard let first = payload.first else { return (false, nil, nil) }
-        let ok = first == 1
+        // The controller reports success as 0 (see CommonMeterProcessor.process).
+        let ok = first == 0
         guard payload.count >= 2 else { return (ok, nil, nil) }
         let sort = Int(payload[1])
         let sessionKey = payload.count >= 5 ? Array(payload[2..<5]) : nil
