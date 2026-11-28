@@ -20,22 +20,35 @@ concurrency:
 jobs:
   protocol-tests:
     name: GogoKit protocol tests
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
-      - name: Swift version
-        run: swift --version
+      - name: Toolchain
+        run: |
+          swift --version
+          xcodebuild -version
 
       - name: Run protocol core tests
         working-directory: ios/GogoKit
         run: swift test
 
   build:
-    name: Build app (unsigned)
-    runs-on: macos-15
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-26 ships the iOS 26 SDK, so the Liquid Glass path is compiled.
+        # macos-15 ships an older SDK, which exercises the material fallback.
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -63,6 +76,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log
+          name: xcodebuild-log-${{ matrix.os }}
           path: ios/build/Logs/Build/
           if-no-files-found: ignore
