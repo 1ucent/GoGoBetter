@@ -26,6 +26,22 @@
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>
         <false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneConfigurationName</key>
+                    <string>Default</string>
+                    <key>UISupportedInterfaceOrientations</key>
+                    <array>
+                        <string>UIInterfaceOrientationPortrait</string>
+                        <string>UIInterfaceOrientationLandscapeLeft</string>
+                        <string>UIInterfaceOrientationLandscapeRight</string>
+                    </array>
+                </dict>
+            </array>
+        </dict>
     </dict>
     <key>UILaunchScreen</key>
     <dict>
@@ -45,8 +61,6 @@
     </array>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>GoGoBetter records your ride path, distance and elevation so the map and dashboard can show your trips, speed and range estimate.</string>
-    <key>UIUserInterfaceStyle</key>
-    <string>Dark</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>GOGO Connect uses Bluetooth to talk to your scooter: lock and unlock it, read battery, range and ride data, and change its settings.</string>
     <key>NSSupportsLiveActivities</key>

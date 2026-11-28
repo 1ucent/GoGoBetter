@@ -50,6 +50,7 @@ struct RootView: View {
         }
         .environment(store)
         .tint(store.accentColor)
+        .preferredColorScheme(store.preferredColorScheme)
         .task { await store.start() }
         .animation(.easeInOut(duration: 0.22), value: store.needsLogin)
         .animation(.snappy(duration: 0.25), value: store.toast)

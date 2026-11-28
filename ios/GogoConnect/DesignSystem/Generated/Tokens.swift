@@ -1,18 +1,32 @@
 // GENERATED FILE - do not edit.
 // Source: design/tokens.json via design/gen-tokens.ps1
 import SwiftUI
+import UIKit
 
 enum Tokens {
     enum Colors {
-        static let bg = Color(rgba: 0x000000FF)
-        static let bgDeep = Color(rgba: 0x000000FF)
-        static let surface = Color(rgba: 0xFFFFFF0A)
-        static let surfaceStrong = Color(rgba: 0xFFFFFF14)
-        static let stroke = Color(rgba: 0xFFFFFF1F)
-        static let strokeSoft = Color(rgba: 0xFFFFFF0F)
-        static let text = Color(rgba: 0xFFFFFFFF)
-        static let textDim = Color(rgba: 0x9A9AA2FF)
-        static let textFaint = Color(rgba: 0x6C6C74FF)
+        /// A color that follows the system appearance (light / dark mode).
+        private static func theme(light: UInt32, dark: UInt32) -> Color {
+            Color(uiColor: UIColor { trait in
+                let rgba = trait.userInterfaceStyle == .dark ? dark : light
+                return UIColor(
+                    red: CGFloat((rgba >> 24) & 0xFF) / 255,
+                    green: CGFloat((rgba >> 16) & 0xFF) / 255,
+                    blue: CGFloat((rgba >> 8) & 0xFF) / 255,
+                    alpha: CGFloat(rgba & 0xFF) / 255
+                )
+            })
+        }
+
+        static let bg = theme(light: 0xF3F4F7FF, dark: 0x000000FF)
+        static let bgDeep = theme(light: 0xF3F4F7FF, dark: 0x000000FF)
+        static let surface = theme(light: 0xFFFFFF8C, dark: 0xFFFFFF0A)
+        static let surfaceStrong = theme(light: 0xFFFFFFB3, dark: 0xFFFFFF14)
+        static let stroke = theme(light: 0x0000001F, dark: 0xFFFFFF1F)
+        static let strokeSoft = theme(light: 0x00000012, dark: 0xFFFFFF0F)
+        static let text = theme(light: 0x15171CFF, dark: 0xFFFFFFFF)
+        static let textDim = theme(light: 0x4E5159FF, dark: 0x9A9AA2FF)
+        static let textFaint = theme(light: 0x767B85FF, dark: 0x6C6C74FF)
         static let accent = Color(rgba: 0x4C8DFFFF)
         static let accentSoft = Color(rgba: 0x8FB6FFFF)
         static let blue = Color(rgba: 0x4C8DFFFF)
@@ -21,7 +35,7 @@ enum Tokens {
         static let yellow = Color(rgba: 0xE0B155FF)
         static let red = Color(rgba: 0xE9606BFF)
         static let grey = Color(rgba: 0x5E5E66FF)
-        static let shadow = Color(rgba: 0x000000CC)
+        static let shadow = theme(light: 0x0000002E, dark: 0x000000CC)
     }
     enum Radii {
         static let pill: CGFloat = 999

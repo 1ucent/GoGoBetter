@@ -32,6 +32,10 @@ struct SettingsView: View {
                     zeroStartRow
                     rowDivider
                     regenRow
+                    rowDivider
+                    cruiseRow
+                    rowDivider
+                    moodLightRow
                 }
 
                 section("Range") {
@@ -51,6 +55,8 @@ struct SettingsView: View {
                 }
 
                 section("App") {
+                    themeRow
+                    rowDivider
                     accentRow
                     rowDivider
                     backgroundRow
@@ -238,6 +244,34 @@ struct SettingsView: View {
         .padding(Tokens.Space.s14)
     }
 
+    private var cruiseRow: some View {
+        HStack(spacing: Tokens.Space.s12) {
+            rowLabel(icon: "explore", title: "Cruise control")
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { store.snapshot.cruiseOn },
+                set: { value in Task { await store.setCruise(value) } }
+            ))
+            .labelsHidden()
+            .tint(store.accentColor)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var moodLightRow: some View {
+        HStack(spacing: Tokens.Space.s12) {
+            rowLabel(icon: "lightbulb", title: "Ambient lighting")
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { store.snapshot.moodLightOn },
+                set: { value in Task { await store.setMoodLight(value) } }
+            ))
+            .labelsHidden()
+            .tint(store.accentColor)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
     private var unitRow: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s12) {
             rowLabel(icon: "straighten", title: "Units")
@@ -265,32 +299,111 @@ struct SettingsView: View {
                             .fill(AccentPalette.color(named: name))
                             .frame(width: 30, height: 30)
                             .overlay {
-                                if store.accentName == name {
+                                if store.customAccent == nil, store.accentName == name {
                                     Circle().strokeBorder(Tokens.Colors.text, lineWidth: 2)
                                 }
                             }
                     }
                     .buttonStyle(.plain)
                 }
+
+                ColorPicker("", selection: Binding(
+                    get: { store.customAccent ?? AccentPalette.color(named: store.accentName) },
+                    set: { store.setAccentCustom($0) }
+                ), supportsOpacity: false)
+                .labelsHidden()
+                .overlay {
+                    Circle()
+                        .strokeBorder(store.customAccent == nil ? Tokens.Colors.stroke : Tokens.Colors.text, lineWidth: 2)
+                        .frame(width: 36, height: 36)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var themeRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s12) {
+            rowLabel(icon: "dark_mode", title: "Appearance")
+            GlassSegmented(
+                options: AppearanceMode.allCases,
+                selection: store.appearanceMode,
+                label: { $0.title },
+                accent: store.accentColor
+            ) { mode in
+                store.setAppearance(mode)
             }
         }
         .padding(Tokens.Space.s14)
     }
 
     private var backgroundRow: some View {
-        PhotosPicker(selection: $backgroundItem, matching: .images) {
-            HStack(spacing: Tokens.Space.s12) {
-                rowLabel(icon: "wallpaper", title: "App background")
-                Spacer()
-                Text(store.backgroundImageData == nil ? "Choose" : "Change")
-                    .font(.system(size: Tokens.Fonts.body, weight: .semibold))
-                    .foregroundStyle(store.accentColor)
-                MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
+        VStack(alignment: .leading, spacing: Tokens.Space.s10) {
+            PhotosPicker(selection: $backgroundItem, matching: .images) {
+                HStack(spacing: Tokens.Space.s12) {
+                    rowLabel(icon: "wallpaper", title: "App background")
+                    Spacer()
+                    Text(store.backgroundImageData == nil ? "Choose" : "Change")
+                        .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                        .foregroundStyle(store.accentColor)
+                    MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
+                }
+                .padding(.horizontal, Tokens.Space.s14)
+                .contentShape(Rectangle())
             }
-            .padding(Tokens.Space.s14)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+
+            if store.backgroundImageData != nil {
+                rowDivider
+
+                GlassSegmented(
+                    options: BackgroundTreatment.allCases,
+                    selection: store.backgroundTreatment,
+                    label: { $0.title },
+                    accent: store.accentColor
+                ) { treatment in
+                    store.setBackgroundTreatment(treatment)
+                }
+                .padding(.horizontal, Tokens.Space.s14)
+                .padding(.top, Tokens.Space.s10)
+
+                if store.backgroundTreatment == .blur {
+                    HStack(spacing: Tokens.Space.s12) {
+                        Text("Blur amount")
+                            .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                            .foregroundStyle(Tokens.Colors.textDim)
+                        Slider(value: Binding(
+                            get: { store.backgroundBlurAmount },
+                            set: { store.setBackgroundBlur($0) }
+                        ), in: 0...40)
+                        Text("\(Int(store.backgroundBlurAmount))")
+                            .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Tokens.Colors.text)
+                            .frame(width: 30, alignment: .trailing)
+                    }
+                    .padding(.horizontal, Tokens.Space.s14)
+                } else {
+                    HStack(spacing: Tokens.Space.s12) {
+                        Text("Dim amount")
+                            .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                            .foregroundStyle(Tokens.Colors.textDim)
+                        Slider(value: Binding(
+                            get: { store.backgroundDimAmount },
+                            set: { store.setBackgroundDim($0) }
+                        ), in: 0...0.95)
+                        Text("\(Int(store.backgroundDimAmount * 100))%")
+                            .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Tokens.Colors.text)
+                            .frame(width: 40, alignment: .trailing)
+                    }
+                    .padding(.horizontal, Tokens.Space.s14)
+                }
+            }
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, Tokens.Space.s14)
     }
 
     private var lockShapeRow: some View {
@@ -356,7 +469,7 @@ struct SettingsView: View {
     private var autoUnlockRow: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s8) {
             HStack(spacing: Tokens.Space.s12) {
-                rowLabel(icon: "lock_open", title: "Auto unlock on connect")
+                rowLabel(icon: "lock_open", title: "Auto unlock nearby")
                 Spacer()
                 Toggle("", isOn: Binding(
                     get: { store.autoUnlockOnConnect },
@@ -365,7 +478,7 @@ struct SettingsView: View {
                 .labelsHidden()
                 .tint(store.accentColor)
             }
-            Text("Unlocks the scooter whenever the phone reconnects to it.")
+            Text("Unlocks when you come back: connected and the Bluetooth signal recovers to a strong level — even if the connection never dropped.")
                 .font(.system(size: Tokens.Fonts.caption))
                 .foregroundStyle(Tokens.Colors.textFaint)
                 .fixedSize(horizontal: false, vertical: true)

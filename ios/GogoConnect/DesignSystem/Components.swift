@@ -13,7 +13,6 @@ struct GlassIconButton: View {
             ZStack(alignment: .topTrailing) {
                 MaterialIcon(name: icon, size: Tokens.Sizes.icon, color: tint)
                     .frame(width: Tokens.Sizes.topButton, height: Tokens.Sizes.topButton)
-                    .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2, interactive: true)
 
                 if badge > 0 {
                     Text("\(min(badge, 9))")
@@ -47,8 +46,7 @@ struct NamePill: View {
                 .truncationMode(.tail)
         }
         .padding(.horizontal, Tokens.Space.s10)
-        .padding(.vertical, Tokens.Space.s10)
-        .glassSurface(cornerRadius: Tokens.Radii.pill)
+        .padding(.vertical, Tokens.Space.s6)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Scooter: \(name)")
     }
@@ -79,7 +77,6 @@ struct BluetoothBadge: View {
             value: pulsing
         )
         .frame(width: Tokens.Sizes.topButton, height: Tokens.Sizes.topButton)
-        .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2)
         .accessibilityLabel(connected ? "Bluetooth connected" : (pulsing ? "Pairing" : "Bluetooth disconnected"))
     }
 }
@@ -136,7 +133,6 @@ struct BatteryBadge: View {
         }
         .frame(height: Tokens.Sizes.topButton)
         .padding(.horizontal, Tokens.Space.s10)
-        .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2)
         .accessibilityLabel(connected ? (showPercent ? "Battery \(percent) percent" : "Battery") : "Battery disconnected")
         .fixedSize()
     }
@@ -150,9 +146,8 @@ struct RangeLabel: View {
             .font(.system(size: Tokens.Fonts.body, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(Tokens.Colors.text)
-            .padding(.horizontal, Tokens.Space.s12)
+            .padding(.horizontal, Tokens.Space.s6)
             .frame(height: Tokens.Sizes.topButton)
-            .glassSurface(cornerRadius: Tokens.Sizes.topButton / 2)
             .accessibilityLabel("\(text) remaining")
             .lineLimit(1)
             .fixedSize()

@@ -55,10 +55,10 @@ final class TelemetryDecoderTests: XCTestCase {
         let payload: [UInt8] = [1] + (1...34).map { UInt8($0) }
         let event = TelemetryDecoder().event(cmd: 0x38, payload: payload)
         guard case .telemetry(let update) = event else { return XCTFail("expected telemetry") }
-        XCTAssertEqual(update.odometerKilometers, 16_909_060)
+        XCTAssertEqual(update.odometerKilometers, 1_690_906)
         XCTAssertEqual(update.rideTimeSeconds, 84_281_096)
         XCTAssertEqual(update.batteryPercent, 21)
-        XCTAssertEqual(update.rangeKilometers, 5655)
+        XCTAssertEqual(update.rangeKilometers, 565.5)
         XCTAssertEqual(update.speedKph, 8225)
     }
 

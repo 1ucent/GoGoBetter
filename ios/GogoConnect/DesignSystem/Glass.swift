@@ -1,22 +1,29 @@
 import SwiftUI
 import UIKit
 
-/// AMOLED canvas with an optional user-chosen background image, cropped to fill
-/// and dimmed so the dashboard stays readable.
+/// AMOLED canvas with an optional user-chosen background image. The image is
+/// cropped to the screen's aspect ratio when saved; the user picks whether it
+/// is blurred or dimmed (both amounts adjustable).
 struct AppBackground: View {
     @Environment(ScooterStore.self) private var store: ScooterStore?
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color.black
+            Tokens.Colors.bg
 
             if let store, let data = store.backgroundImageData, let image = UIImage(data: data) {
-                Image(uiImage: image)
+                let imageView = Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
                     .clipped()
-                    .overlay(Color.black.opacity(0.86))
                     .allowsHitTesting(false)
+
+                switch store.backgroundTreatment {
+                case .blur:
+                    imageView.blur(radius: store.backgroundBlurAmount)
+                case .dim:
+                    imageView.overlay(Tokens.Colors.bg.opacity(store.backgroundDimAmount))
+                }
             }
 
             LinearGradient(

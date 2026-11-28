@@ -39,10 +39,11 @@ final class DemoScooterLink: ScooterLink {
     private var zeroStart = false
     private var regen: RegenLevel = .medium
     private var moodLight = false
+    private var cruise = false
     private var unit: UnitSystem = .metric
     private var battery = 84
-    private var rangeKm: Double = 38.6
-    private var odometerKm: Double = 663
+    private var rangeKm: Double = 386
+    private var odometerKm: Double = 6630
     private var rideSeconds = 134_640
 
     func connect() async {
@@ -107,7 +108,7 @@ final class DemoScooterLink: ScooterLink {
         case .moodLight:
             moodLight = command.value == 1
         case .cruise:
-            break
+            cruise = command.value == 1
         default:
             break
         }
@@ -134,7 +135,7 @@ final class DemoScooterLink: ScooterLink {
         update.regen = regen
         update.moodLightOn = moodLight
         update.scooterUnit = unit
-        update.cruiseOn = false
+        update.cruiseOn = cruise
         onEvent?(.telemetry(update))
     }
 }

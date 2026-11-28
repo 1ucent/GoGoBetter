@@ -171,12 +171,14 @@ public struct TelemetryDecoder: Sendable {
         var update = TelemetryUpdate()
         switch group {
         case 1 where payload.count >= 34:
-            update.odometerKilometers = Double(be32(payload, 1))
+            // The controller reports group-1 distances in tenths (deci-km), so
+            // divide by 10 for kilometers.
+            update.odometerKilometers = Double(be32(payload, 1)) / 10
             update.rideTimeSeconds = be32(payload, 5)
-            update.tripKilometers = Double(be32(payload, 9))
+            update.tripKilometers = Double(be32(payload, 9)) / 10
             update.speedKph = Double(be16(payload, 32))
             update.batteryPercent = Int(payload[21])
-            update.rangeKilometers = Double(be16(payload, 22))
+            update.rangeKilometers = Double(be16(payload, 22)) / 10
 
         case 2 where payload.count >= 11:
             update.headlightOn = payload[1] == 1

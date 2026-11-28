@@ -5,6 +5,42 @@ import UIKit
 import ActivityKit
 import GogoKit
 
+/// Light / dark / follow-system choice for the whole app.
+enum AppearanceMode: String, CaseIterable {
+    case auto
+    case light
+    case dark
+
+    var title: String {
+        switch self {
+        case .auto: return "Auto"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .auto: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+/// How the wallpaper is styled: blur it or dim it.
+enum BackgroundTreatment: String, CaseIterable {
+    case blur
+    case dim
+
+    var title: String {
+        switch self {
+        case .blur: return "Blur"
+        case .dim: return "Dim"
+        }
+    }
+}
+
 /// Single source of truth for the dashboard and settings screen.
 @MainActor
 @Observable
@@ -54,6 +90,12 @@ final class ScooterStore {
     /// Accent color choice; persisted name from `AccentPalette.options`.
     var accentName: String = "blue"
 
+    /// Custom accent picked with the system color picker; overrides `accentName`.
+    var customAccent: Color?
+
+    /// Light / dark / system appearance.
+    var appearanceMode: AppearanceMode = .auto
+
     /// Show the range chip in the Home top bar.
     var showRangeChip: Bool = true
 
@@ -76,8 +118,13 @@ final class ScooterStore {
 
     // MARK: Background
 
-    /// Custom app background image (cropped to fill).
+    /// Custom app background image (cropped to the screen's aspect ratio).
     var backgroundImageData: Data?
+
+    /// Whether the wallpaper is blurred or dimmed, and how much.
+    var backgroundTreatment: BackgroundTreatment = .dim
+    var backgroundBlurAmount: Double = 12
+    var backgroundDimAmount: Double = 0.7
 
     private var link: ScooterLink?
     private var injectedLink: ScooterLink?
@@ -85,6 +132,8 @@ final class ScooterStore {
     private var autoPairTask: Task<Void, Never>?
     private var liveActivity: Activity<ScooterActivityAttributes>?
     private var lowRSSICount = 0
+    private var unlockArmed = false
+    private var lastRSSI: Int?
     private let defaults = UserDefaults.standard
     private let auth: AuthService
     private let account = AccountClient()
@@ -155,6 +204,14 @@ final class ScooterStore {
         if defaults.object(forKey: "gogo.showBatteryPercent") != nil { showBatteryPercent = defaults.bool(forKey: "gogo.showBatteryPercent") }
         if defaults.object(forKey: "gogo.realWorldRange") != nil { realWorldRangeEnabled = defaults.bool(forKey: "gogo.realWorldRange") }
         if let saved = defaults.string(forKey: "gogo.accent") { accentName = saved }
+        if let raw = defaults.data(forKey: "gogo.accentCustom"),
+           let components = try? JSONDecoder().decode([Double].self, from: raw),
+           components.count == 4 {
+            customAccent = Color(.sRGB, red: components[0], green: components[1], blue: components[2], opacity: components[3])
+        }
+        if let mode = defaults.string(forKey: "gogo.appearance"), let value = AppearanceMode(rawValue: mode) {
+            appearanceMode = value
+        }
         if defaults.object(forKey: "gogo.showRangeChip") != nil { showRangeChip = defaults.bool(forKey: "gogo.showRangeChip") }
         if defaults.object(forKey: "gogo.autoLock") != nil { autoLockEnabled = defaults.bool(forKey: "gogo.autoLock") }
         if defaults.object(forKey: "gogo.autoUnlock") != nil { autoUnlockOnConnect = defaults.bool(forKey: "gogo.autoUnlock") }
@@ -162,6 +219,11 @@ final class ScooterStore {
         if defaults.object(forKey: "gogo.scooterImageBorder") != nil { scooterImageBorder = defaults.bool(forKey: "gogo.scooterImageBorder") }
         if defaults.object(forKey: "gogo.scooterImageRounded") != nil { scooterImageRounded = defaults.bool(forKey: "gogo.scooterImageRounded") }
         backgroundImageData = try? Data(contentsOf: Self.backgroundURL)
+        if let treatment = defaults.string(forKey: "gogo.bgTreatment"), let value = BackgroundTreatment(rawValue: treatment) {
+            backgroundTreatment = value
+        }
+        if defaults.object(forKey: "gogo.bgBlur") != nil { backgroundBlurAmount = defaults.double(forKey: "gogo.bgBlur") }
+        if defaults.object(forKey: "gogo.bgDim") != nil { backgroundDimAmount = defaults.double(forKey: "gogo.bgDim") }
         ScooterActivityBridge.shared.store = self
     }
 
@@ -217,7 +279,10 @@ final class ScooterStore {
     }
 
     /// Live accent color for the selected appearance.
-    var accentColor: Color { AccentPalette.color(named: accentName) }
+    var accentColor: Color { customAccent ?? AccentPalette.color(named: accentName) }
+
+    /// The color scheme the whole app should use (nil = follow the system).
+    var preferredColorScheme: ColorScheme? { appearanceMode.colorScheme }
     var odometerText: String { unit.formattedDistance(kilometers: snapshot.odometerKilometers) }
     var rideTimeText: String { unit.formattedRideTime(seconds: snapshot.rideTimeSeconds) }
 
@@ -431,7 +496,6 @@ final class ScooterStore {
         link = newLink
         newLink.onState = { [weak self] state in
             guard let self else { return }
-            let wasConnected = self.connection.isConnected
             self.connection = state
             switch state {
             case .failed(let reason):
@@ -442,12 +506,10 @@ final class ScooterStore {
             case .connected:
                 self.lastConnectionError = nil
                 self.startLiveActivity()
-                if !wasConnected, self.autoUnlockOnConnect {
-                    Task { [weak self] in
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        await self?.unlock()
-                    }
-                }
+                // Arm the proximity unlock: the next strong RSSI sample (the
+                // phone is right next to the scooter) unlocks it.
+                self.unlockArmed = self.snapshot.isLocked
+                self.lastRSSI = nil
             case .disconnected:
                 self.endLiveActivity()
             default:
@@ -578,6 +640,26 @@ final class ScooterStore {
             success: next ? "Headlight on" : "Headlight off"
         ) { [weak self] in
             self?.snapshot.headlightOn = !next
+        }
+    }
+
+    func setCruise(_ on: Bool) async {
+        snapshot.cruiseOn = on
+        await perform(
+            { try await $0.send(.cruise(on)) },
+            success: on ? "Cruise control enabled" : "Cruise control disabled"
+        ) { [weak self] in
+            self?.snapshot.cruiseOn = !on
+        }
+    }
+
+    func setMoodLight(_ on: Bool) async {
+        snapshot.moodLightOn = on
+        await perform(
+            { try await $0.send(.moodLight(on)) },
+            success: on ? "Ambient lighting enabled" : "Ambient lighting disabled"
+        ) { [weak self] in
+            self?.snapshot.moodLightOn = !on
         }
     }
 
@@ -726,8 +808,29 @@ final class ScooterStore {
 
     func setAccent(_ name: String) {
         accentName = name
+        customAccent = nil
         defaults.set(name, forKey: "gogo.accent")
+        defaults.removeObject(forKey: "gogo.accentCustom")
         show("Accent color saved")
+    }
+
+    /// Stores any color chosen with the system color picker.
+    func setAccentCustom(_ color: Color) {
+        customAccent = color
+        var components: [Double] = []
+        let ui = UIColor(color)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        if ui.getRed(&r, green: &g, blue: &b, alpha: &a) {
+            components = [Double(r), Double(g), Double(b), Double(a)]
+        }
+        if let data = try? JSONEncoder().encode(components) {
+            defaults.set(data, forKey: "gogo.accentCustom")
+        }
+    }
+
+    func setAppearance(_ mode: AppearanceMode) {
+        appearanceMode = mode
+        defaults.set(mode.rawValue, forKey: "gogo.appearance")
     }
 
     func setShowRangeChip(_ show: Bool) {
@@ -747,20 +850,43 @@ final class ScooterStore {
         defaults.set(enabled, forKey: "gogo.autoUnlock")
     }
 
-    /// Called with every RSSI sample while connected; locks after a few weak reads.
+    /// Called with every RSSI sample while connected.
+    ///
+    /// Auto-lock: a few weak reads lock the scooter as you walk away.
+    /// Auto-unlock: when the scooter is locked and the signal recovers to a
+    /// strong level, it unlocks — even if the connection never dropped.
     func handleRSSI(_ rssi: Int) {
-        guard autoLockEnabled, isConnected, !snapshot.isLocked else {
+        defer { lastRSSI = rssi }
+        guard isConnected else {
             lowRSSICount = 0
+            unlockArmed = false
+            lastRSSI = nil
             return
         }
-        if rssi < -80 {
-            lowRSSICount += 1
-            if lowRSSICount >= 3 {
+
+        if autoLockEnabled, !snapshot.isLocked {
+            if rssi < -80 {
+                lowRSSICount += 1
+                if lowRSSICount >= 3 {
+                    lowRSSICount = 0
+                    unlockArmed = true
+                    Task { await lock() }
+                }
+            } else {
                 lowRSSICount = 0
-                Task { await lock() }
             }
-        } else {
-            lowRSSICount = 0
+        }
+
+        guard autoUnlockOnConnect, snapshot.isLocked else { return }
+        if rssi < -80 {
+            // The scooter is away while locked: arm the recovery.
+            unlockArmed = true
+        } else if unlockArmed, rssi >= -60 {
+            // Two factors: still connected AND the signal got higher.
+            let improved = lastRSSI.map { rssi > $0 } ?? true
+            guard improved else { return }
+            unlockArmed = false
+            Task { await unlock() }
         }
     }
 
@@ -784,10 +910,51 @@ final class ScooterStore {
     // MARK: Background
 
     func setBackgroundImage(_ data: Data) {
-        let normalized = Self.normalizedJPEG(data, maxSide: 1600) ?? data
+        // Crop to the screen's aspect ratio first so the wallpaper fills the
+        // screen without stretching across the UI.
+        let cropped = Self.cropToScreenAspect(data)
+        let normalized = Self.normalizedJPEG(cropped, maxSide: 1600) ?? cropped
         backgroundImageData = normalized
         try? normalized.write(to: Self.backgroundURL, options: .atomic)
         show("Background saved")
+    }
+
+    func setBackgroundTreatment(_ treatment: BackgroundTreatment) {
+        backgroundTreatment = treatment
+        defaults.set(treatment.rawValue, forKey: "gogo.bgTreatment")
+    }
+
+    func setBackgroundBlur(_ amount: Double) {
+        backgroundBlurAmount = amount
+        defaults.set(amount, forKey: "gogo.bgBlur")
+    }
+
+    func setBackgroundDim(_ amount: Double) {
+        backgroundDimAmount = amount
+        defaults.set(amount, forKey: "gogo.bgDim")
+    }
+
+    /// Center-crops the image so its aspect matches the device screen.
+    private static func cropToScreenAspect(_ data: Data) -> Data {
+        guard let image = UIImage(data: data),
+              image.size.width > 0, image.size.height > 0 else { return data }
+        let screen = UIScreen.main.bounds.size
+        guard screen.width > 0, screen.height > 0 else { return data }
+        let target = screen.height / screen.width
+        let current = image.size.height / image.size.width
+        guard abs(current - target) > 0.02 else { return data }
+
+        var rect: CGRect
+        if current > target {
+            let height = image.size.width * target
+            rect = CGRect(x: 0, y: (image.size.height - height) / 2, width: image.size.width, height: height)
+        } else {
+            let width = image.size.height / target
+            rect = CGRect(x: (image.size.width - width) / 2, y: 0, width: width, height: image.size.height)
+        }
+        guard let cropped = image.cgImage?.cropping(to: rect) else { return data }
+        let result = UIImage(cgImage: cropped, scale: image.scale, orientation: image.imageOrientation)
+        return result.jpegData(compressionQuality: 0.85) ?? data
     }
 
     // MARK: Live Activity

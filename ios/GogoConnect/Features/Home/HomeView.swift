@@ -106,21 +106,29 @@ struct HomeView: View {
             if let custom = store.heroImage {
                 Image(uiImage: custom)
                     .resizable()
-                    .scaledToFit()
             } else {
                 Image("scooter-hero")
                     .resizable()
-                    .scaledToFit()
             }
         }
-        .frame(maxWidth: .infinity)
-        .shadow(color: Tokens.Colors.shadow, radius: 26, y: 18)
+        // Size the view to the image's own aspect ratio so the rounded corners
+        // and border hug the visible artwork instead of the layout frame.
+        .aspectRatio(heroAspect, contentMode: .fit)
         .modifier(ScooterImageStyle(
             border: store.scooterImageBorder,
             rounded: store.scooterImageRounded,
             borderColor: store.accentColor
         ))
+        .frame(maxWidth: .infinity)
+        .shadow(color: Tokens.Colors.shadow, radius: 26, y: 18)
         .accessibilityHidden(true)
+    }
+
+    /// Aspect ratio of the hero artwork (custom photo or the bundled asset).
+    private var heroAspect: CGFloat? {
+        let size = store.heroImage?.size ?? UIImage(named: "scooter-hero")?.size
+        guard let size, size.width > 0, size.height > 0 else { return nil }
+        return size.width / size.height
     }
 
     /// Applies the user's scooter-image style (border + rounded corners).
@@ -140,7 +148,6 @@ struct HomeView: View {
                                 .strokeBorder(borderColor, lineWidth: 2)
                         }
                     }
-                    .padding(border ? Tokens.Space.s4 : 0)
             } else {
                 content
             }

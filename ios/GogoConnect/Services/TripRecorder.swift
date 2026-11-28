@@ -66,6 +66,15 @@ final class TripRecorder: NSObject {
     private(set) var currentTripElevationGainMeters: Double = 0
     private(set) var trips: [ScooterTrip] = []
 
+    /// Most recent GPS fix, used by the dashboard map and the ride planner.
+    private(set) var lastLocation: CLLocation?
+
+    /// Whether the app may use the user's location (for `UserAnnotation`).
+    var isLocationAuthorized: Bool {
+        let status = manager.authorizationStatus
+        return status == .authorizedWhenInUse || status == .authorizedAlways
+    }
+
     private let manager = CLLocationManager()
     private var points: [TripPoint] = []
     private var lastMovingAt = Date.distantPast
@@ -148,6 +157,7 @@ final class TripRecorder: NSObject {
 extension TripRecorder: @preconcurrency CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
+        lastLocation = location
         currentSpeedKph = max(0, location.speed * 3.6)
         guard isRecording else { return }
 
