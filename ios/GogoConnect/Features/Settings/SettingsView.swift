@@ -54,6 +54,8 @@ struct SettingsView: View {
                     autoUnlockRow
                 }
 
+                LockZonesSettingsSection()
+
                 section("App") {
                     themeRow
                     rowDivider
@@ -67,8 +69,14 @@ struct SettingsView: View {
                     rowDivider
                     rangeChipRow
                     rowDivider
+                    tipsRow
+                    rowDivider
                     layoutResetRow
                 }
+
+                AIAdvisorSettingsSection()
+
+                DiagnosticsSettingsSection()
 
                 section("Scooter connection") {
                     pairingRow
@@ -357,6 +365,22 @@ struct SettingsView: View {
             if store.backgroundImageData != nil {
                 rowDivider
 
+                Button {
+                    store.clearBackgroundImage()
+                } label: {
+                    HStack(spacing: Tokens.Space.s12) {
+                        rowLabel(icon: "delete", title: "Remove wallpaper")
+                        Spacer()
+                        MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
+                    }
+                    .padding(.horizontal, Tokens.Space.s14)
+                    .padding(.vertical, Tokens.Space.s12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                rowDivider
+
                 GlassSegmented(
                     options: BackgroundTreatment.allCases,
                     selection: store.backgroundTreatment,
@@ -507,6 +531,20 @@ struct SettingsView: View {
             Toggle("", isOn: Binding(
                 get: { store.showRangeChip },
                 set: { store.setShowRangeChip($0) }
+            ))
+            .labelsHidden()
+            .tint(store.accentColor)
+        }
+        .padding(Tokens.Space.s14)
+    }
+
+    private var tipsRow: some View {
+        HStack(spacing: Tokens.Space.s12) {
+            rowLabel(icon: "lightbulb", title: "Show scooter tips")
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { store.showTips },
+                set: { store.setShowTips($0) }
             ))
             .labelsHidden()
             .tint(store.accentColor)

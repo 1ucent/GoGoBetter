@@ -22,26 +22,16 @@ struct DashboardView: View {
                     HStack(spacing: 0) {
                         speedPanel
                             .frame(width: proxy.size.width * 0.42)
+                            .frame(maxHeight: .infinity)
 
                         Rectangle()
                             .fill(Tokens.Colors.stroke)
                             .frame(width: 1)
 
-                        Map(position: $camera) {
-                            if recorder.isLocationAuthorized {
-                                UserAnnotation()
-                            }
-                            ForEach(recorder.trips) { trip in
-                                MapPolyline(coordinates: trip.points.map {
-                                    CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
-                                })
-                                .stroke(store.accentColor.opacity(0.6), lineWidth: 2)
-                            }
-                        }
-                        .onAppear { camera = .region(baseRegion) }
+                        mapPanel
                     }
                 } else {
-                    rotatePrompt
+                    portraitLayout
                 }
             }
         }
@@ -50,6 +40,64 @@ struct DashboardView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
             refreshTick += 1
         }
+    }
+
+    /// Vertical HUD: big speed, live map and the key stats.
+    private var portraitLayout: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: Tokens.Space.s16) {
+                speedPanel
+
+                mapPanel
+                    .frame(height: 340)
+                    .clipShape(RoundedRectangle(cornerRadius: Tokens.Radii.card, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Tokens.Radii.card, style: .continuous)
+                            .strokeBorder(Tokens.Colors.stroke, lineWidth: 1)
+                    }
+
+                HStack(spacing: Tokens.Space.s10) {
+                    statTile("Battery", "\(store.batteryPercent)%")
+                    statTile("Gear", store.snapshot.gear.label)
+                    statTile("Range", store.rangeText)
+                }
+            }
+            .padding(.horizontal, Tokens.Space.s20)
+            .padding(.top, Tokens.Space.s8)
+            .padding(.bottom, Tokens.Space.s24)
+        }
+    }
+
+    private var mapPanel: some View {
+        Map(position: $camera) {
+            if recorder.isLocationAuthorized {
+                UserAnnotation()
+            }
+            ForEach(recorder.trips) { trip in
+                MapPolyline(coordinates: trip.points.map {
+                    CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
+                })
+                .stroke(store.accentColor.opacity(0.6), lineWidth: 2)
+            }
+        }
+        .onAppear { camera = .region(baseRegion) }
+    }
+
+    private func statTile(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
+                .foregroundStyle(Tokens.Colors.textFaint)
+            Text(value)
+                .font(.system(size: Tokens.Fonts.headline, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(Tokens.Colors.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Tokens.Space.s12)
+        .glassSurface(cornerRadius: Tokens.Radii.chip)
     }
 
     /// Where the map starts: last GPS fix, first trip, or a default city.
@@ -112,7 +160,6 @@ struct DashboardView: View {
             .padding(.vertical, Tokens.Space.s10)
             .glassSurface(cornerRadius: Tokens.Radii.pill)
         }
-        .frame(maxHeight: .infinity)
     }
 
     /// GPS speed when available, otherwise the scooter's telemetry speed.

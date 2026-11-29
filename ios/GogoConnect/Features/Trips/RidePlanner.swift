@@ -25,6 +25,7 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
         var descentMeters: Double
         var points: [CLLocationCoordinate2D]
         var sampledElevations: [Double]
+        var walkZones: [WalkZone]
 
         static func == (lhs: RidePlan, rhs: RidePlan) -> Bool {
             lhs.destination.latitude == rhs.destination.latitude
@@ -36,6 +37,18 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
                 && lhs.descentMeters == rhs.descentMeters
         }
     }
+
+    /// A stretch steeper than the A10's 15° stalling point.
+    struct WalkZone: Equatable, Identifiable {
+        var id = UUID()
+        var start: CLLocationCoordinate2D
+        var end: CLLocationCoordinate2D
+        var gradePercent: Double
+        var lengthMeters: Double
+    }
+
+    /// The A10 motor stalls above roughly 15° of incline.
+    static let walkGradeThreshold = tan(15.0 * Double.pi / 180)
 
     private(set) var state: State = .idle
     private(set) var routePolyline: MKPolyline?
@@ -117,6 +130,24 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
                 if delta > 0 { ascent += delta } else { descent -= delta }
             }
 
+            // Walk zones: segments steeper than the A10's 15° stall point.
+            var walkZones: [WalkZone] = []
+            if let elevations, elevations.count == points.count, points.count >= 2 {
+                for index in 1..<points.count {
+                    let distance = Self.haversineMeters(from: points[index - 1], to: points[index])
+                    guard distance > 8 else { continue }
+                    let grade = (elevations[index] - elevations[index - 1]) / distance
+                    if grade > Self.walkGradeThreshold {
+                        walkZones.append(WalkZone(
+                            start: points[index - 1],
+                            end: points[index],
+                            gradePercent: grade * 100,
+                            lengthMeters: distance
+                        ))
+                    }
+                }
+            }
+
             routePolyline = route.polyline
             state = .ready(RidePlan(
                 destination: destination,
@@ -126,7 +157,8 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
                 ascentMeters: ascent,
                 descentMeters: descent,
                 points: points,
-                sampledElevations: elevations ?? []
+                sampledElevations: elevations ?? [],
+                walkZones: walkZones
             ))
         } catch {
             state = .failed(error.localizedDescription)

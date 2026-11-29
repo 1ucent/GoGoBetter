@@ -16,6 +16,11 @@ struct ProfileView: View {
                     .foregroundStyle(Tokens.Colors.text)
 
                 accountCard
+                if store.isDemoMode {
+                    demoCard
+                } else {
+                    demoEntryCard
+                }
                 scooterCard
                 buildCard
             }
@@ -81,6 +86,54 @@ struct ProfileView: View {
         }
         .padding(Tokens.Space.s18)
         .frame(maxWidth: .infinity)
+        .glassSurface(cornerRadius: Tokens.Radii.card)
+    }
+
+    private var demoCard: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s10) {
+            HStack(spacing: Tokens.Space.s8) {
+                MaterialIcon(name: "smart_toy", size: 18, color: store.accentColor)
+                Text("Demo mode active")
+                    .font(.system(size: Tokens.Fonts.headline, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.text)
+            }
+            Text("You're controlling a simulated scooter — nothing is written to real hardware.")
+                .font(.system(size: Tokens.Fonts.caption))
+                .foregroundStyle(Tokens.Colors.textDim)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                store.exitDemo()
+            } label: {
+                Text("Exit demo mode")
+                    .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(Capsule().fill(store.accentColor.opacity(0.18)))
+                    .foregroundStyle(store.accentColor)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(Tokens.Space.s18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassSurface(cornerRadius: Tokens.Radii.card)
+    }
+
+    private var demoEntryCard: some View {
+        Button {
+            store.startDemo()
+        } label: {
+            HStack(spacing: Tokens.Space.s12) {
+                MaterialIcon(name: "smart_toy", size: 18, color: store.accentColor)
+                Text("Try a demo scooter")
+                    .font(.system(size: Tokens.Fonts.body, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.text)
+                Spacer()
+                MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textFaint)
+            }
+            .padding(Tokens.Space.s16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         .glassSurface(cornerRadius: Tokens.Radii.card)
     }
 

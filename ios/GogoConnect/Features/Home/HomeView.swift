@@ -15,8 +15,11 @@ struct HomeView: View {
             VStack(spacing: 0) {
                 topBar
                 hero
+                if store.showTips { tipsCard }
                 GradientDivider()
-                metrics
+                GlassGroup {
+                    metrics
+                }
             }
             .padding(.horizontal, Tokens.Space.s20)
             .padding(.top, Tokens.Space.s8)
@@ -240,6 +243,41 @@ struct HomeView: View {
         .glassSurface(cornerRadius: Tokens.Radii.card)
         .padding(.horizontal, Tokens.Space.s20)
         .padding(.bottom, Tokens.Sizes.tabbar + Tokens.Space.s8)
+    }
+
+    // MARK: Tips
+
+    private var tipsCard: some View {
+        HStack(alignment: .top, spacing: Tokens.Space.s10) {
+            MaterialIcon(name: "lightbulb", size: 16, color: store.accentColor)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Scooter tip")
+                    .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
+                    .foregroundStyle(store.accentColor)
+                Text(store.currentTip)
+                    .font(.system(size: Tokens.Fonts.caption))
+                    .foregroundStyle(Tokens.Colors.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: Tokens.Space.s6) {
+                Button {
+                    store.nextTip()
+                } label: {
+                    MaterialIcon(name: "chevron_right", size: 16, color: Tokens.Colors.textDim)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    store.setShowTips(false)
+                } label: {
+                    MaterialIcon(name: "close", size: 13, color: Tokens.Colors.textFaint)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(Tokens.Space.s14)
+        .glassSurface(cornerRadius: Tokens.Radii.chip)
+        .padding(.top, Tokens.Space.s8)
     }
 
     // MARK: Metrics

@@ -4,6 +4,7 @@ import GogoKit
 struct RootView: View {
     @State private var store = ScooterStore()
     @State private var tab: AppTab = .home
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -34,6 +35,11 @@ struct RootView: View {
                         .tabItem { Label("Profile", systemImage: "person.fill") }
                         .tag(AppTab.profile)
                 }
+                .toolbarBackground(.hidden, for: .tabBar)
+
+                if store.isDemoMode {
+                    demoBanner
+                }
 
                 if let toast = store.toast {
                     Text(toast)
@@ -52,6 +58,11 @@ struct RootView: View {
         .tint(store.accentColor)
         .preferredColorScheme(store.preferredColorScheme)
         .task { await store.start() }
+        .task { await AIAdvisor.shared.refreshIfNeeded() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await AIAdvisor.shared.refreshIfNeeded() }
+        }
         .animation(.easeInOut(duration: 0.22), value: store.needsLogin)
         .animation(.snappy(duration: 0.25), value: store.toast)
         .alert(
@@ -65,6 +76,29 @@ struct RootView: View {
         } message: {
             Text(store.lastError ?? "")
         }
+    }
+
+    /// Floating banner shown while a simulated scooter is attached.
+    private var demoBanner: some View {
+        VStack {
+            HStack(spacing: 8) {
+                MaterialIcon(name: "smart_toy", size: 15, color: store.accentColor)
+                Text("Demo mode")
+                    .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.text)
+                Spacer()
+                Button("Exit") { store.exitDemo() }
+                    .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                    .tint(store.accentColor)
+            }
+            .padding(.horizontal, Tokens.Space.s14)
+            .padding(.vertical, Tokens.Space.s8)
+            .glassSurface(cornerRadius: Tokens.Radii.pill)
+            .padding(.horizontal, Tokens.Space.s40)
+            Spacer()
+        }
+        .padding(.top, Tokens.Space.s6)
+        .allowsHitTesting(true)
     }
 }
 

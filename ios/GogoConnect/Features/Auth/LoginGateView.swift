@@ -93,6 +93,28 @@ struct LoginGateView: View {
                         .font(.system(size: Tokens.Fonts.micro))
                         .foregroundStyle(Tokens.Colors.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    Button {
+                        store.startDemo()
+                        Haptics.success()
+                    } label: {
+                        HStack(spacing: Tokens.Space.s8) {
+                            MaterialIcon(name: "smart_toy", size: 18, color: store.accentColor)
+                            Text("Try a demo scooter")
+                                .font(.system(size: Tokens.Fonts.headline, weight: .semibold))
+                                .foregroundStyle(store.accentColor)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 48)
+                        .background(Capsule().fill(store.accentColor.opacity(0.14)))
+                        .overlay(Capsule().strokeBorder(store.accentColor.opacity(0.35), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+
+                    Text("Demo mode runs a simulated scooter — no account or hardware needed. Exit it any time from Profile.")
+                        .font(.system(size: Tokens.Fonts.micro))
+                        .foregroundStyle(Tokens.Colors.textFaint)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, Tokens.Space.s20)
                 .padding(.vertical, Tokens.Space.s24)

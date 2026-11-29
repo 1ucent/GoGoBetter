@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Observation
 import UIKit
+import CoreLocation
 import ActivityKit
 import GogoKit
 
@@ -39,6 +40,15 @@ enum BackgroundTreatment: String, CaseIterable {
         case .dim: return "Dim"
         }
     }
+}
+
+/// A saved place where the scooter should never auto-lock (home, work…).
+struct LockExceptionZone: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var name: String
+    var latitude: Double
+    var longitude: Double
+    var radiusMeters: Double = 60
 }
 
 /// Single source of truth for the dashboard and settings screen.
@@ -126,6 +136,17 @@ final class ScooterStore {
     var backgroundBlurAmount: Double = 12
     var backgroundDimAmount: Double = 0.7
 
+    // MARK: Tips
+
+    /// Show the rotating scooter tips card on Home.
+    var showTips: Bool = true
+    private(set) var tipIndex: Int = 0
+
+    // MARK: Auto-lock exceptions
+
+    /// Places where auto lock must not engage (home, work…).
+    var lockExceptionZones: [LockExceptionZone] = []
+
     private var link: ScooterLink?
     private var injectedLink: ScooterLink?
     private var pairingLink: BluetoothScooterLink?
@@ -145,8 +166,11 @@ final class ScooterStore {
     private(set) var isSigningIn = false
     var isSignedIn: Bool { sessionToken != nil }
 
-    /// The gate is shown until the user signs in.
-    var needsLogin: Bool { !isSignedIn }
+    /// Demo mode runs the in-memory scooter, no account needed.
+    private(set) var isDemoMode = false
+
+    /// The gate is shown until the user signs in (or picks a demo scooter).
+    var needsLogin: Bool { !isSignedIn && !isDemoMode }
 
     // MARK: Pairing / transport
 
@@ -224,7 +248,13 @@ final class ScooterStore {
         }
         if defaults.object(forKey: "gogo.bgBlur") != nil { backgroundBlurAmount = defaults.double(forKey: "gogo.bgBlur") }
         if defaults.object(forKey: "gogo.bgDim") != nil { backgroundDimAmount = defaults.double(forKey: "gogo.bgDim") }
-        ScooterActivityBridge.shared.store = self
+        if defaults.object(forKey: "gogo.showTips") != nil { showTips = defaults.bool(forKey: "gogo.showTips") }
+        if let data = defaults.data(forKey: "gogo.lockZones"),
+           let zones = try? JSONDecoder().decode([LockExceptionZone].self, from: data) {
+            lockExceptionZones = zones
+        }
+        observeIntentNotifications()
+        Haptics.prepare()
     }
 
     /// Where the custom scooter photo is kept (survives relaunches).
@@ -301,6 +331,7 @@ final class ScooterStore {
             await injectedLink.requestGroup(1)
             return
         }
+        guard !isDemoMode else { return }
         startAutoPairing()
     }
 
@@ -492,6 +523,112 @@ final class ScooterStore {
         usesBluetooth = false
     }
 
+    // MARK: Demo mode
+
+    /// Attaches the in-memory scooter so the app can be explored signed-out.
+    func startDemo() {
+        autoPairTask?.cancel()
+        autoPairTask = nil
+        usesBluetooth = false
+        isDemoMode = true
+        let demo = DemoScooterLink()
+        attach(demo)
+        Task {
+            await demo.connect()
+            await demo.requestGroup(2)
+            await demo.requestGroup(1)
+        }
+        Haptics.success()
+        show("Demo scooter connected")
+    }
+
+    /// Leaves demo mode; returns to the sign-in gate or real hardware.
+    func exitDemo() {
+        guard isDemoMode else { return }
+        isDemoMode = false
+        link?.disconnect()
+        link = nil
+        connection = .disconnected
+        snapshot = ScooterSnapshot(name: defaults.string(forKey: "gogo.scooterName") ?? "My Scooter")
+        Haptics.tap()
+        show("Demo mode off")
+        if isSignedIn { startAutoPairing() }
+    }
+
+    // MARK: Tips
+
+    var currentTip: String {
+        guard !ScooterTips.tips.isEmpty else { return "" }
+        return ScooterTips.tips[tipIndex % ScooterTips.tips.count]
+    }
+
+    func nextTip() {
+        guard !ScooterTips.tips.isEmpty else { return }
+        tipIndex = (tipIndex + 1) % ScooterTips.tips.count
+        Haptics.select()
+    }
+
+    func setShowTips(_ show: Bool) {
+        showTips = show
+        defaults.set(show, forKey: "gogo.showTips")
+        Haptics.tap()
+    }
+
+    // MARK: Auto-lock exceptions
+
+    func addLockExceptionHere(named name: String = "Home") {
+        guard let coordinate = TripRecorder.shared.lastLocation?.coordinate else {
+            show("No GPS fix yet — open Trips once to get one.")
+            Haptics.warning()
+            return
+        }
+        lockExceptionZones.append(
+            LockExceptionZone(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude)
+        )
+        saveZones()
+        Haptics.success()
+        show("Auto lock paused at \(name)")
+    }
+
+    func removeLockException(_ zone: LockExceptionZone) {
+        lockExceptionZones.removeAll { $0.id == zone.id }
+        saveZones()
+        Haptics.tap()
+    }
+
+    private func saveZones() {
+        if let data = try? JSONEncoder().encode(lockExceptionZones) {
+            defaults.set(data, forKey: "gogo.lockZones")
+        }
+    }
+
+    /// True when the phone is standing inside a no-auto-lock zone.
+    func isInLockExceptionZone() -> Bool {
+        guard !lockExceptionZones.isEmpty, let location = TripRecorder.shared.lastLocation else { return false }
+        return lockExceptionZones.contains { zone in
+            CLLocation(latitude: zone.latitude, longitude: zone.longitude).distance(from: location) <= zone.radiusMeters
+        }
+    }
+
+    // MARK: Live-activity intents
+
+    private var intentObservers: [NSObjectProtocol] = []
+
+    private func observeIntentNotifications() {
+        let center = NotificationCenter.default
+        intentObservers.append(center.addObserver(
+            forName: .gogoIntentToggleLock, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in await self?.toggleLock() }
+        })
+        intentObservers.append(center.addObserver(
+            forName: .gogoIntentSetGear, object: nil, queue: .main
+        ) { note in
+            guard let raw = note.object as? Int, let gear = Gear(rawValue: raw) else { return }
+            Task { @MainActor in await self?.setGear(gear) }
+        })
+    }
+
     private func attach(_ newLink: ScooterLink) {
         link = newLink
         newLink.onState = { [weak self] state in
@@ -501,8 +638,9 @@ final class ScooterStore {
             case .failed(let reason):
                 if self.lastConnectionError != reason {
                     self.show(reason)
+                    self.lastConnectionError = reason
+                    ErrorReporter.shared.record(reason, context: ["phase": "connect"])
                 }
-                self.lastConnectionError = reason
             case .connected:
                 self.lastConnectionError = nil
                 self.startLiveActivity()
@@ -592,6 +730,9 @@ final class ScooterStore {
         if let value = update.zeroStartEnabled { snapshot.zeroStartEnabled = value }
         if let value = update.regen { snapshot.regen = value }
         if let value = update.scooterUnit { snapshot.scooterUnit = value }
+        if update.batteryPercent != nil || update.gear != nil {
+            updateLiveActivity()
+        }
     }
 
     // MARK: Actions
@@ -628,6 +769,16 @@ final class ScooterStore {
         let previous = snapshot.gear
         snapshot.gear = next
         await perform({ try await $0.send(.gear(next)) }, success: "Gear \(next.label)") { [weak self] in
+            self?.snapshot.gear = previous
+        }
+    }
+
+    /// Sets a specific gear (used by the Live Activity buttons).
+    func setGear(_ gear: Gear) async {
+        guard gear != snapshot.gear else { return }
+        let previous = snapshot.gear
+        snapshot.gear = gear
+        await perform({ try await $0.send(.gear(gear)) }, success: "Gear \(gear.label)") { [weak self] in
             self?.snapshot.gear = previous
         }
     }
@@ -864,7 +1015,7 @@ final class ScooterStore {
             return
         }
 
-        if autoLockEnabled, !snapshot.isLocked {
+        if autoLockEnabled, !snapshot.isLocked, !isInLockExceptionZone() {
             if rssi < -80 {
                 lowRSSICount += 1
                 if lowRSSICount >= 3 {
@@ -916,7 +1067,16 @@ final class ScooterStore {
         let normalized = Self.normalizedJPEG(cropped, maxSide: 1600) ?? cropped
         backgroundImageData = normalized
         try? normalized.write(to: Self.backgroundURL, options: .atomic)
+        Haptics.success()
         show("Background saved")
+    }
+
+    /// Removes the custom wallpaper entirely.
+    func clearBackgroundImage() {
+        backgroundImageData = nil
+        try? FileManager.default.removeItem(at: Self.backgroundURL)
+        Haptics.tap()
+        show("Wallpaper removed")
     }
 
     func setBackgroundTreatment(_ treatment: BackgroundTreatment) {
@@ -959,16 +1119,28 @@ final class ScooterStore {
 
     // MARK: Live Activity
 
+    private func activityState() -> ScooterActivityAttributes.ContentState {
+        ScooterActivityAttributes.ContentState(
+            isLocked: snapshot.isLocked,
+            scooterName: snapshot.name,
+            batteryPercent: batteryPercent,
+            gearLabel: snapshot.gear.label
+        )
+    }
+
     func startLiveActivity() {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        endLiveActivity()
         let attributes = ScooterActivityAttributes(scooterName: snapshot.name)
-        let state = ScooterActivityAttributes.ContentState(isLocked: snapshot.isLocked, scooterName: snapshot.name)
-        liveActivity = try? Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil))
+        liveActivity = try? Activity.request(
+            attributes: attributes,
+            content: .init(state: activityState(), staleDate: nil)
+        )
     }
 
     func updateLiveActivity() {
         guard let liveActivity else { return }
-        let state = ScooterActivityAttributes.ContentState(isLocked: snapshot.isLocked, scooterName: snapshot.name)
+        let state = activityState()
         Task { await liveActivity.update(.init(state: state, staleDate: nil)) }
     }
 
@@ -1010,10 +1182,13 @@ final class ScooterStore {
         defer { isBusy = false }
         do {
             try await action(link)
+            Haptics.success()
             show(success)
             return true
         } catch {
             lastError = error.localizedDescription
+            Haptics.error()
+            ErrorReporter.shared.record(error.localizedDescription, context: ["phase": "control", "status": success])
             rollback()
             return false
         }

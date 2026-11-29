@@ -180,6 +180,8 @@ struct RidePlanView: View {
     @State private var planner = RidePlanner()
     @State private var searchDraft = ""
     @State private var camera: MapCameraPosition = .automatic
+    @State private var planBattery: Double = 0
+    @State private var chargingMode = false
 
     var body: some View {
         VStack(spacing: Tokens.Space.s12) {
@@ -193,6 +195,12 @@ struct RidePlanView: View {
                     if let polyline = planner.routePolyline {
                         MapPolyline(polyline)
                             .stroke(store.accentColor, lineWidth: 3)
+                    }
+                    if case .ready(let plan) = planner.state {
+                        ForEach(plan.walkZones) { zone in
+                            MapPolyline(coordinates: [zone.start, zone.end])
+                                .stroke(Tokens.Colors.red, lineWidth: 5)
+                        }
                     }
                     if let destination = plannedDestination {
                         Annotation("Destination", coordinate: destination) {
@@ -226,6 +234,11 @@ struct RidePlanView: View {
                 center: mid,
                 span: MKCoordinateSpan(latitudeDelta: 0.03, longitudeDelta: 0.03)
             ))
+        }
+        .task {
+            if planBattery == 0 {
+                planBattery = store.batteryPercent > 0 ? Double(store.batteryPercent) : 100
+            }
         }
     }
 
@@ -350,7 +363,7 @@ struct RidePlanView: View {
     }
 
     private func planCard(_ plan: RidePlanner.RidePlan) -> some View {
-        let verdicts = verdicts(for: plan)
+        let result = verdicts(for: plan)
         return VStack(alignment: .leading, spacing: Tokens.Space.s10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -372,23 +385,55 @@ struct RidePlanView: View {
 
             HStack(spacing: Tokens.Space.s16) {
                 miniStat("Climb", String(format: "%.0f m", plan.ascentMeters))
-                miniStat("Battery", "\(store.batteryPercent)%")
                 miniStat("Gear", store.snapshot.gear.label)
+                miniStat("Stops", result.chargeStops.map { "\($0.needed)" } ?? "—")
             }
 
-            verdictRow(title: "One way", verdict: verdicts.oneWay)
-            verdictRow(title: "There and back", verdict: verdicts.roundTrip)
+            HStack(spacing: Tokens.Space.s8) {
+                Text("Battery")
+                    .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.textDim)
+                Slider(value: $planBattery, in: 5...100, step: 5)
+                Text("\(Int(planBattery))%")
+                    .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Tokens.Colors.text)
+                    .frame(width: 40, alignment: .trailing)
+            }
 
-            if let suggestion = verdicts.suggestion {
+            Toggle(isOn: $chargingMode) {
+                Text("Charging mode — plan stops at 10%")
+                    .font(.system(size: Tokens.Fonts.caption))
+                    .foregroundStyle(Tokens.Colors.textDim)
+            }
+            .tint(store.accentColor)
+
+            verdictRow(title: "One way", verdict: result.oneWay)
+            verdictRow(title: "There and back", verdict: result.roundTrip)
+
+            if let stops = result.chargeStops {
+                verdictRow(
+                    title: "Charge stops",
+                    verdict: Verdict(makeIt: stops.needed == 0, text: stops.text, color: stops.color)
+                )
+            }
+
+            if !plan.walkZones.isEmpty {
+                let steepest = Int(plan.walkZones.map(\.gradePercent).max() ?? 0)
+                let length = Int(plan.walkZones.reduce(0) { $0 + $1.lengthMeters })
+                HStack(spacing: Tokens.Space.s8) {
+                    MaterialIcon(name: "directions_walk", size: 16, color: Tokens.Colors.yellow)
+                    Text("\(plan.walkZones.count) walk zone(s) — steepest \(steepest)% · \(length) m on foot")
+                        .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                        .foregroundStyle(Tokens.Colors.yellow)
+                }
+            }
+
+            if let suggestion = result.suggestion {
                 Text(suggestion)
                     .font(.system(size: Tokens.Fonts.caption))
                     .foregroundStyle(Tokens.Colors.textDim)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            if store.batteryPercent == 0 {
-                Text("Battery reads 0% — connect the scooter for a real answer.")
-                    .font(.system(size: Tokens.Fonts.caption))
-                    .foregroundStyle(Tokens.Colors.yellow)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -425,14 +470,20 @@ struct RidePlanView: View {
         }
     }
 
-    /// Uses the A10 estimator with the planned route's climb to answer the
-    /// only question that matters: does the battery make it?
+    private struct ChargeStopPlan {
+        var needed: Int
+        var text: String
+        var color: Color
+    }
+
+    /// Uses the A10 estimator with the chosen battery + planned climb to answer
+    /// the only question that matters: does the battery make it?
     private func verdicts(
         for plan: RidePlanner.RidePlan
-    ) -> (oneWay: Verdict, roundTrip: Verdict, suggestion: String?) {
+    ) -> (oneWay: Verdict, roundTrip: Verdict, suggestion: String?, chargeStops: ChargeStopPlan?) {
         let oneWayMiles = plan.routeDistanceMeters / 1000 * 0.621371
         let estimate = A10RangeEstimator.estimate(
-            batteryPercent: Double(store.batteryPercent),
+            batteryPercent: planBattery,
             gear: store.snapshot.gear,
             elevationGainMeters: plan.ascentMeters
         )
@@ -456,22 +507,44 @@ struct RidePlanView: View {
         let oneWay = verdict(needed: oneWayMiles)
         let roundTrip = verdict(needed: oneWayMiles * 2)
 
+        // Charging mode: ride until 10%, charge, repeat.
+        var chargeStops: ChargeStopPlan?
+        if chargingMode {
+            let floor = A10RangeEstimator.estimate(
+                batteryPercent: 10,
+                gear: store.snapshot.gear,
+                elevationGainMeters: plan.ascentMeters
+            ).miles
+            let usable = max(0.2, estimate.miles - floor)
+            let total = oneWayMiles * 2
+            let needed = max(0, Int(ceil(total / usable)) - 1)
+            if needed == 0 {
+                chargeStops = ChargeStopPlan(needed: 0, text: "Not needed", color: Tokens.Colors.green)
+            } else {
+                chargeStops = ChargeStopPlan(
+                    needed: needed,
+                    text: String(format: "%d stop(s) · every %.1f mi", needed, usable),
+                    color: needed <= 2 ? Tokens.Colors.green : Tokens.Colors.yellow
+                )
+            }
+        }
+
         var suggestion: String?
         if !roundTrip.makeIt {
             let lowEstimate = A10RangeEstimator.estimate(
-                batteryPercent: Double(store.batteryPercent),
+                batteryPercent: planBattery,
                 gear: .low,
                 elevationGainMeters: plan.ascentMeters
             )
             if lowEstimate.miles >= oneWayMiles * 2 {
                 suggestion = "Ride in gear L (Walk Mode) and you'll cover the round trip."
             } else {
-                suggestion = "Even gear L won't cover the round trip — charge up first."
+                suggestion = "Even gear L won't cover the round trip — charge up first or turn on charging mode."
             }
         } else if !oneWay.makeIt {
             suggestion = "You can get there, but plan a charge for the way back."
         }
-        return (oneWay, roundTrip, suggestion)
+        return (oneWay, roundTrip, suggestion, chargeStops)
     }
 }
 
