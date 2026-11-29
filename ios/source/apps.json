@@ -1,0 +1,40 @@
+{
+  "name": "GoGoBetter",
+  "identifier": "com.gogobetter.source",
+  "subtitle": "Scooter control for GOGO / Phantomgogo A10",
+  "description": "GoGoBetter talks to your GOGO scooter over Bluetooth LE: lock and unlock, gears, headlight, cruise control, ambient light, ride data, trip recording, a hill-aware range planner and a lock-screen Live Activity.",
+  "iconURL": "https://raw.githubusercontent.com/1ucent/GoGoBetter/main/ios/GogoConnect/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+  "tintColor": "#4C8DFF",
+  "apps": [
+    {
+      "name": "GoGoBetter",
+      "bundleIdentifier": "com.gogobetter.app",
+      "developerName": "1ucent",
+      "subtitle": "Scooter lock, gears, trips and range planning",
+      "localizedDescription": "Unofficial controller for Phantomgogo / GOGO A10 scooters. Pairs over Bluetooth LE, replays the vendor handshake, and exposes lock, unlock, three gears, headlight, cruise control and ambient lighting. Shows live battery, speed, odometer and range (with a hill-aware A10 model), records GPS trips with distance and climb, plans a destination and tells you whether the battery gets you there and back, adds a Lock Screen Live Activity with lock/gear buttons, and warns about slopes steeper than the A10's 15-degree stall point.",
+      "iconURL": "https://raw.githubusercontent.com/1ucent/GoGoBetter/main/ios/GogoConnect/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+      "tintColor": "#4C8DFF",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "1.6.0",
+          "buildVersion": "1",
+          "date": "2026-11-29",
+          "localizedDescription": "Lock Screen + Dynamic Island Live Activity with lock and gear buttons, BYOK AI ride advisor with weather-aware best-time notifications, GitHub error reporting, auto-lock exception zones, scooter tips, demo mode, vertical dashboard, and planner battery/charging/walk-zone modes.",
+          "downloadURL": "https://github.com/1ucent/GoGoBetter/releases/download/v1.6.0/GoGoBetter-v1.6.0-unsigned.ipa",
+          "size": 1682901,
+          "minOSVersion": "18.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSBluetoothAlwaysUsageDescription": "GoGoBetter uses Bluetooth to talk to your scooter: lock and unlock it, read battery, range and ride data, and change its settings.",
+          "NSLocationWhenInUseUsageDescription": "GoGoBetter records your ride path, distance and elevation so the map and dashboard can show your trips, speed and range estimate.",
+          "NSPhotoLibraryUsageDescription": "Choose a photo to use as your scooter image or profile picture."
+        }
+      }
+    }
+  ],
+  "news": []
+}

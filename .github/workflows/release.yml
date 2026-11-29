@@ -127,3 +127,59 @@ jobs:
               --notes-file release-notes.md \
               --latest
           fi
+
+      # Sideload stores (FlareStore / AltStore / SideStore / Feather) read this
+      # AltStore-style feed to discover and auto-update the app.
+      - name: Refresh sideload source feed
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          SIZE=$(stat -f%z "ios/out/GoGoBetter-${TAG}-unsigned.ipa")
+          VERSION="${TAG#v}"
+          DATE=$(date -u +%Y-%m-%d)
+          SUMMARY=$(git tag -l --format='%(contents:subject)' "$TAG" | head -n1)
+          [ -n "$SUMMARY" ] || SUMMARY="GoGoBetter $TAG"
+
+          python3 - "$TAG" "$VERSION" "$SIZE" "$DATE" "$SUMMARY" <<'PY'
+          import json
+          import sys
+
+          tag, version, size, date, summary = sys.argv[1:6]
+          path = "ios/source/apps.json"
+
+          with open(path, encoding="utf-8") as handle:
+              feed = json.load(handle)
+
+          app = feed["apps"][0]
+          app["versions"] = [
+              {
+                  "version": version,
+                  "buildVersion": "1",
+                  "date": date,
+                  "localizedDescription": summary,
+                  "downloadURL": (
+                      "https://github.com/1ucent/GoGoBetter/releases/download/"
+                      f"{tag}/GoGoBetter-{tag}-unsigned.ipa"
+                  ),
+                  "size": int(size),
+                  "minOSVersion": "18.0",
+              }
+          ]
+
+          with open(path, "w", encoding="utf-8") as handle:
+              json.dump(feed, handle, indent=2, ensure_ascii=False)
+              handle.write("\n")
+          PY
+
+          CONTENT=$(base64 -i ios/source/apps.json | tr -d '\n')
+          SHA=$(gh api "repos/${{ github.repository }}/contents/ios/source/apps.json" --jq .sha 2>/dev/null || true)
+          if [ -z "$SHA" ]; then
+            gh api -X PUT "repos/${{ github.repository }}/contents/ios/source/apps.json" \
+              -f message="Sideload feed: $TAG" -f content="$CONTENT" -f branch=main
+          else
+            gh api -X PUT "repos/${{ github.repository }}/contents/ios/source/apps.json" \
+              -f message="Sideload feed: $TAG" -f content="$CONTENT" -f sha="$SHA" -f branch=main
+          fi
