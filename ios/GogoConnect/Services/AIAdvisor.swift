@@ -97,6 +97,10 @@ final class AIAdvisor {
         lastGenerated = plan.generatedAt
         if let data = try? JSONEncoder().encode(plan) {
             defaults.set(data, forKey: "gogo.aiLastPlan")
+        }
+        await scheduleBestTimeNotification(plan)
+        await ensureDailySummaryScheduled()
+    }
 
     // MARK: Weather
 
@@ -154,11 +158,6 @@ final class AIAdvisor {
             String(format: "%.0f°C · %d%% rain · %.0f km/h wind", $0.1, $0.2, $0.3)
         } ?? "No forecast"
         return Weather(hourly: hourly, sunrise: sunrise, sunset: sunset, line: line)
-    }
-
-        }
-        await scheduleBestTimeNotification(plan)
-        await ensureDailySummaryScheduled()
     }
 
     // MARK: Model call

@@ -45,6 +45,10 @@ final class RidePlanner: NSObject, MKLocalSearchCompleterDelegate {
         var end: CLLocationCoordinate2D
         var gradePercent: Double
         var lengthMeters: Double
+
+        static func == (lhs: WalkZone, rhs: WalkZone) -> Bool {
+            lhs.id == rhs.id
+        }
     }
 
     /// The A10 motor stalls above roughly 15° of incline.
