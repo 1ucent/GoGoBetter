@@ -623,7 +623,7 @@ final class ScooterStore {
         })
         intentObservers.append(center.addObserver(
             forName: .gogoIntentSetGear, object: nil, queue: .main
-        ) { note in
+        ) { [weak self] note in
             guard let raw = note.object as? Int, let gear = Gear(rawValue: raw) else { return }
             Task { @MainActor in await self?.setGear(gear) }
         })
