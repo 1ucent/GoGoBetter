@@ -31,6 +31,23 @@ public enum ControlItem: UInt8, Sendable, CaseIterable {
         }
     }
 
+    /// Hard bounds for every writable item — anything outside is rejected
+    /// before it can reach the scooter's controller.
+    public var allowedValues: ClosedRange<UInt16>? {
+        switch self {
+        case .headLamp, .lock, .zeroStart, .cruise, .moodLight, .unit:
+            return 0...1
+        case .gear:
+            return 1...3
+        case .energyRecovery:
+            return 0...2
+        case .autoLockOnPowerOff, .autoPowerOffTime:
+            return 0...255
+        case .speedLimit, .instruction, .factoryReset, .joystickDemo:
+            return nil
+        }
+    }
+
     public var title: String {
         switch self {
         case .headLamp: return "Headlight"
@@ -60,10 +77,16 @@ public struct ControlCommand: Sendable, Equatable {
         [item.rawValue, UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)]
     }
 
-    /// Builds a command, refusing the items we intentionally do not implement.
+    /// Builds a command, refusing the items we intentionally do not implement
+    /// and any value outside the item's hard bounds.
     public static func build(item: ControlItem, value: UInt16) throws -> ControlCommand {
         guard item.isImplemented else {
             throw ScooterError.notImplemented(item.title)
+        }
+        if let allowed = item.allowedValues, !allowed.contains(value) {
+            throw ScooterError.protocolViolation(
+                "\(item.title) value \(value) is outside \(allowed.lowerBound)...\(allowed.upperBound)"
+            )
         }
         return ControlCommand(item: item, value: value)
     }

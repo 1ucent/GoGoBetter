@@ -169,8 +169,14 @@ final class ScooterStore {
     /// Demo mode runs the in-memory scooter, no account needed.
     private(set) var isDemoMode = false
 
+    /// Blocking safety + account-risk notice must be accepted first.
+    private(set) var hasAcceptedSafetyNotice: Bool = false
+
     /// The gate is shown until the user signs in (or picks a demo scooter).
     var needsLogin: Bool { !isSignedIn && !isDemoMode }
+
+    /// First launch shows the safety notice before anything else.
+    var needsSafetyNotice: Bool { !hasAcceptedSafetyNotice }
 
     // MARK: Pairing / transport
 
@@ -249,6 +255,7 @@ final class ScooterStore {
         if defaults.object(forKey: "gogo.bgBlur") != nil { backgroundBlurAmount = defaults.double(forKey: "gogo.bgBlur") }
         if defaults.object(forKey: "gogo.bgDim") != nil { backgroundDimAmount = defaults.double(forKey: "gogo.bgDim") }
         if defaults.object(forKey: "gogo.showTips") != nil { showTips = defaults.bool(forKey: "gogo.showTips") }
+        hasAcceptedSafetyNotice = defaults.bool(forKey: "gogo.safetyAccepted")
         if let data = defaults.data(forKey: "gogo.lockZones"),
            let zones = try? JSONDecoder().decode([LockExceptionZone].self, from: data) {
             lockExceptionZones = zones
@@ -441,9 +448,10 @@ final class ScooterStore {
         sessionToken = nil
         Keychain.deleteToken()
         accountEmail = nil
+        account.wipeCache()
         defaults.removeObject(forKey: "gogo.accountEmail")
         stop()
-        show("Signed out")
+        show("Signed out — session and cached API data wiped")
     }
 
     /// Validates a stored token on launch; code 3001 means it expired.
@@ -459,7 +467,20 @@ final class ScooterStore {
         } catch let error as AccountError where error.isUnauthorised {
             signOut()
         } catch {
-            // Offline launch: keep the token and try again later.
+            // Offline / rate limited / API changed: keep the token and fall back
+            // to the cached profile + scooter so BLE keeps working.
+            applyCachedAccount()
+        }
+    }
+
+    /// Uses the cached profile + scooter list (no network, no tokens).
+    private func applyCachedAccount() {
+        if accountEmail == nil, let email = account.cachedUser()?.email, !email.isEmpty {
+            accountEmail = email
+        }
+        if let scooters = account.cachedScooters(), !scooters.isEmpty {
+            applyAccountScooters(scooters)
+            lastError = AccountError.offline.localizedDescription
         }
     }
 
@@ -470,6 +491,7 @@ final class ScooterStore {
         } catch let error as AccountError where error.isUnauthorised {
             signOut()
         } catch {
+            applyCachedAccount()
             lastError = error.localizedDescription
         }
     }
@@ -524,6 +546,13 @@ final class ScooterStore {
     }
 
     // MARK: Demo mode
+
+    /// Accepts the first-launch safety + account-risk warning.
+    func acceptSafetyNotice() {
+        hasAcceptedSafetyNotice = true
+        defaults.set(true, forKey: "gogo.safetyAccepted")
+        Haptics.success()
+    }
 
     /// Attaches the in-memory scooter so the app can be explored signed-out.
     func startDemo() {
@@ -1173,6 +1202,13 @@ final class ScooterStore {
         success: String,
         rollback: @escaping () -> Void
     ) async -> Bool {
+        // Hardware safety: never write to the controller while the scooter moves.
+        guard snapshot.speedKph <= 0.5 else {
+            lastError = "Stop the scooter first — settings can't be changed while it's moving."
+            Haptics.error()
+            rollback()
+            return false
+        }
         guard let link, isConnected else {
             lastError = ScooterError.notConnected.localizedDescription
             rollback()

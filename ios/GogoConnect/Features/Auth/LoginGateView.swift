@@ -70,6 +70,25 @@ struct LoginGateView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
+                    VStack(alignment: .leading, spacing: Tokens.Space.s6) {
+                        Text("Unofficial client")
+                            .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                            .foregroundStyle(Tokens.Colors.yellow)
+                        Text("GoGoBetter is an independent, community-made app. It is not affiliated with, endorsed by, or sponsored by Phantomgogo, Levoit or VeSync, and contains no proprietary assets from the official app.")
+                            .font(.system(size: Tokens.Fonts.micro))
+                            .foregroundStyle(Tokens.Colors.textDim)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: Tokens.Space.s12) {
+                            Link("Privacy", destination: URL(string: AppLinks.privacy)!)
+                            Link("Terms", destination: URL(string: AppLinks.terms)!)
+                            Link("Legal", destination: URL(string: AppLinks.legal)!)
+                        }
+                        .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
+                        .tint(store.accentColor)
+                    }
+                    .padding(Tokens.Space.s12)
+                    .glassSurface(cornerRadius: Tokens.Radii.chip)
+
                     Button {
                         Task { await signIn() }
                     } label: {

@@ -10,7 +10,10 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             AppBackground()
 
-            if store.needsLogin {
+            if store.needsSafetyNotice {
+                SafetyNoticeView()
+                    .transition(.opacity)
+            } else if store.needsLogin {
                 LoginGateView()
                     .transition(.opacity)
             } else {
@@ -63,6 +66,7 @@ struct RootView: View {
             guard phase == .active else { return }
             Task { await AIAdvisor.shared.refreshIfNeeded() }
         }
+        .animation(.easeInOut(duration: 0.22), value: store.needsSafetyNotice)
         .animation(.easeInOut(duration: 0.22), value: store.needsLogin)
         .animation(.snappy(duration: 0.25), value: store.toast)
         .alert(

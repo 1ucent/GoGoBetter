@@ -73,7 +73,7 @@ struct ProfileView: View {
             Button {
                 store.signOut()
             } label: {
-                Text("Sign out")
+                Text("Log out & wipe session")
                     .font(.system(size: Tokens.Fonts.body, weight: .semibold))
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
@@ -83,6 +83,12 @@ struct ProfileView: View {
                     .foregroundStyle(Tokens.Colors.text)
             }
             .buttonStyle(.plain)
+
+            Text("Deletes the stored Phantomgogo token and any cached account data from this iPhone.")
+                .font(.system(size: Tokens.Fonts.micro))
+                .foregroundStyle(Tokens.Colors.textFaint)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Tokens.Space.s18)
         .frame(maxWidth: .infinity)
@@ -167,10 +173,41 @@ struct ProfileView: View {
                 .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
                 .tracking(1.4)
                 .foregroundStyle(Tokens.Colors.textFaint)
-            Text("GoGoBetter controls your GOGO scooter over Bluetooth — lock and unlock it, switch gears, toggle the headlight, and read live battery, range and ride data. Pair a scooter from Settings to get started.")
+            Text("GoGoBetter controls your GOGO scooter over Bluetooth — lock and unlock it, switch gears, toggle the headlight, and read live battery, range and ride data.")
                 .font(.system(size: Tokens.Fonts.caption))
                 .foregroundStyle(Tokens.Colors.textDim)
                 .fixedSize(horizontal: false, vertical: true)
+
+            Text("Unofficial client. Not affiliated with, endorsed by, or sponsored by Phantomgogo, Levoit or VeSync. It contains no proprietary assets from the official app. Sign-in requests go directly from this iPhone to Phantomgogo's API and are governed by Phantomgogo's own Privacy Policy. This app collects no analytics and runs no servers of its own.")
+                .font(.system(size: Tokens.Fonts.micro))
+                .foregroundStyle(Tokens.Colors.yellow)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))")
+                .font(.system(size: Tokens.Fonts.micro))
+                .foregroundStyle(Tokens.Colors.textFaint)
+
+            HStack(spacing: Tokens.Space.s12) {
+                Link("Privacy", destination: URL(string: AppLinks.privacy)!)
+                Link("Terms", destination: URL(string: AppLinks.terms)!)
+                Link("Legal", destination: URL(string: AppLinks.legal)!)
+                Link("Releases", destination: URL(string: AppLinks.releases)!)
+            }
+            .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
+            .tint(store.accentColor)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Rights-holder contact")
+                    .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
+                    .foregroundStyle(Tokens.Colors.textFaint)
+                Text("Are you a representative of Phantomgogo or Levoit? For trademark, API or interoperability inquiries, contact the maintainer directly at \(AppLinks.maintainerEmail).")
+                    .font(.system(size: Tokens.Fonts.micro))
+                    .foregroundStyle(Tokens.Colors.textDim)
+                    .fixedSize(horizontal: false, vertical: true)
+                Link(AppLinks.maintainerEmail, destination: URL(string: "mailto:\(AppLinks.maintainerEmail)")!)
+                    .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
+                    .tint(store.accentColor)
+            }
         }
         .padding(Tokens.Space.s18)
         .frame(maxWidth: .infinity, alignment: .leading)

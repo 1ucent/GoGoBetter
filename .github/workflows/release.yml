@@ -91,6 +91,13 @@ jobs:
           cat > release-notes.md <<'NOTES'
           ## GoGoBetter (iOS, unsigned build)
 
+          **Unofficial client.** Not affiliated with, endorsed by, or sponsored by Phantomgogo, Levoit or
+          VeSync, and it contains no proprietary assets from the official app. Sign-in requests go directly
+          from your device to Phantomgogo's API and are governed by Phantomgogo's own Privacy Policy.
+          This project collects no analytics and runs no servers of its own.
+
+          Rights-holder contact: chiffy@novaris.icu
+
           **This IPA is unsigned.** iOS will not install it as-is — you need one of:
 
           * **Sideloadly / AltStore / SideStore** with your own free Apple ID (7-day re-sign) or a paid developer account,
@@ -107,7 +114,10 @@ jobs:
           ### Notes
           * Liquid Glass renders on iOS 26+; older iOS gets the material fallback.
           * Customize the dashboard: tap the tune icon on Home to move and resize the lock and scooter.
-          * The battery percentage can be overridden from Settings (stored locally).
+          * Settings and writes are blocked while the scooter is moving (safety guard).
+          * API requests are rate limited with exponential backoff, identified as
+            `GoGoConnect-Unofficial/1.0`, restricted to three hard-coded endpoints, and cached for offline use.
+          * Verify the download with the `.sha256` file attached to this release.
           * Speed limiting is intentionally disabled in the UI (the payload exists but is gated).
           * Assets in `assets/` are the vendor's, extracted for reference only — do not redistribute.
           NOTES
