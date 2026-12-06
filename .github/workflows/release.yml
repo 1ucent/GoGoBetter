@@ -150,8 +150,7 @@ jobs:
           SIZE=$(stat -f%z "ios/out/GoGoBetter-${TAG}-unsigned.ipa")
           VERSION="${TAG#v}"
           DATE=$(date -u +%Y-%m-%d)
-          SUMMARY=$(git tag -l --format='%(contents:subject)' "$TAG" | head -n1)
-          [ -n "$SUMMARY" ] || SUMMARY="GoGoBetter $TAG"
+          SUMMARY="GoGoBetter $TAG — release notes: https://github.com/${GITHUB_REPOSITORY}/releases/tag/$TAG"
 
           python3 - "$TAG" "$VERSION" "$SIZE" "$DATE" "$SUMMARY" <<'PY'
           import json

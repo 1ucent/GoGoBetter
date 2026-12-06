@@ -20,7 +20,7 @@
           "version": "1.7.0",
           "buildVersion": "1",
           "date": "2026-12-06",
-          "localizedDescription": "Tests: adapt AccountClient to hardcoded endpoints, add guardrail + control bounds tests",
+          "localizedDescription": "Privacy & safety update: blocking first-launch safety notice, settings blocked while the scooter moves, hard API guardrails (three endpoints, honest user agent, rate limiting with backoff, offline cache), Log out & wipe session, and unofficial-client notices with rights-holder contact.",
           "downloadURL": "https://github.com/1ucent/GoGoBetter/releases/download/v1.7.0/GoGoBetter-v1.7.0-unsigned.ipa",
           "size": 1727849,
           "minOSVersion": "18.0"
