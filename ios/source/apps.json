@@ -17,12 +17,12 @@
       "category": "utilities",
       "versions": [
         {
-          "version": "1.6.0",
+          "version": "1.7.0",
           "buildVersion": "1",
-          "date": "2026-11-29",
-          "localizedDescription": "Lock Screen + Dynamic Island Live Activity with lock and gear buttons, BYOK AI ride advisor with weather-aware best-time notifications, GitHub error reporting, auto-lock exception zones, scooter tips, demo mode, vertical dashboard, and planner battery/charging/walk-zone modes.",
-          "downloadURL": "https://github.com/1ucent/GoGoBetter/releases/download/v1.6.0/GoGoBetter-v1.6.0-unsigned.ipa",
-          "size": 1682901,
+          "date": "2026-12-06",
+          "localizedDescription": "Tests: adapt AccountClient to hardcoded endpoints, add guardrail + control bounds tests",
+          "downloadURL": "https://github.com/1ucent/GoGoBetter/releases/download/v1.7.0/GoGoBetter-v1.7.0-unsigned.ipa",
+          "size": 1727849,
           "minOSVersion": "18.0"
         }
       ],
