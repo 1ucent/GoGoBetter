@@ -2,7 +2,7 @@ import Foundation
 
 /// Public links used by the app's disclaimers and About screen.
 enum AppLinks {
-    static let site = "https://1ucent.github.io/GoGoBetter/"
+    static let site = "https://gogo.novaris.icu/"
     static let privacy = site + "privacy/"
     static let terms = site + "terms/"
     static let legal = site + "legal/"
