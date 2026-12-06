@@ -29,7 +29,8 @@ final class AccountClientTests: XCTestCase {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubProtocol.self]
         let session = URLSession(configuration: configuration)
-        return AccountClient(baseURL: URL(string: "https://example.test")!, session: session)
+        // Endpoints are hard-coded in the client; the stub protocol intercepts them.
+        return AccountClient(session: session)
     }
 
     override func tearDown() {
