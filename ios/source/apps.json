@@ -17,12 +17,12 @@
       "category": "utilities",
       "versions": [
         {
-          "version": "1.7.0",
+          "version": "1.7.1",
           "buildVersion": "1",
           "date": "2026-12-06",
-          "localizedDescription": "Privacy & safety update: blocking first-launch safety notice, settings blocked while the scooter moves, hard API guardrails (three endpoints, honest user agent, rate limiting with backoff, offline cache), Log out & wipe session, and unofficial-client notices with rights-holder contact.",
-          "downloadURL": "https://github.com/1ucent/GoGoBetter/releases/download/v1.7.0/GoGoBetter-v1.7.0-unsigned.ipa",
-          "size": 1727849,
+          "localizedDescription": "GoGoBetter v1.7.1 — release notes: https://github.com/1ucent/GoGoBetter/releases/tag/v1.7.1",
+          "downloadURL": "https://github.com/1ucent/GoGoBetter/releases/download/v1.7.1/GoGoBetter-v1.7.1-unsigned.ipa",
+          "size": 1727858,
           "minOSVersion": "18.0"
         }
       ],
