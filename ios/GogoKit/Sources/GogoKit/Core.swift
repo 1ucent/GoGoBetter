@@ -101,6 +101,15 @@ public struct ScooterFault: Identifiable, Hashable, Sendable, Codable {
         self.date = date
         self.detail = detail
     }
+
+    /// Human-readable code label, e.g. "E1B".
+    public var label: String { "E\(code)" }
+
+    /// Friendly explanation. The vendor resolves exact text from their backend,
+    /// so we give practical next steps plus the raw code for support.
+    public var summary: String {
+        "The scooter's controller reported error \(label). Power it off for a few seconds and back on, check that the brake lever and throttle move freely, then ride gently. If \(label) keeps appearing, write the code down — it identifies the fault for support."
+    }
 }
 
 // MARK: - Snapshot
@@ -123,6 +132,8 @@ public struct ScooterSnapshot: Equatable, Sendable {
     public var scooterUnit: UnitSystem
     public var faults: [ScooterFault]
     public var protocolVersion: Int
+    public var speedLimitsKph: [Int]
+    public var autoPowerOffEnabled: Bool
 
     public init(
         name: String = "My Scooter",
@@ -140,7 +151,9 @@ public struct ScooterSnapshot: Equatable, Sendable {
         regen: RegenLevel = .medium,
         scooterUnit: UnitSystem = .metric,
         faults: [ScooterFault] = [],
-        protocolVersion: Int = 0
+        protocolVersion: Int = 0,
+        speedLimitsKph: [Int] = [3, 9, 14],
+        autoPowerOffEnabled: Bool = false
     ) {
         self.name = name
         self.batteryPercent = batteryPercent
@@ -158,6 +171,8 @@ public struct ScooterSnapshot: Equatable, Sendable {
         self.scooterUnit = scooterUnit
         self.faults = faults
         self.protocolVersion = protocolVersion
+        self.speedLimitsKph = speedLimitsKph
+        self.autoPowerOffEnabled = autoPowerOffEnabled
     }
 }
 

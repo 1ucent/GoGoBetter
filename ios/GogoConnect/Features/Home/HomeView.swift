@@ -357,19 +357,25 @@ struct FaultsSheet: View {
                     ScrollView {
                         VStack(spacing: Tokens.Space.s10) {
                             ForEach(faults) { fault in
-                                HStack(spacing: Tokens.Space.s12) {
-                                    Text("E\(fault.code)")
-                                        .font(.system(size: Tokens.Fonts.body, weight: .bold, design: .monospaced))
-                                        .foregroundStyle(Tokens.Colors.yellow)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("Reported by the controller")
-                                            .font(.system(size: Tokens.Fonts.body, weight: .medium))
-                                            .foregroundStyle(Tokens.Colors.text)
-                                        Text(fault.date.formatted(date: .abbreviated, time: .shortened))
-                                            .font(.system(size: Tokens.Fonts.caption))
-                                            .foregroundStyle(Tokens.Colors.textFaint)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: Tokens.Space.s12) {
+                                        Text(fault.label)
+                                            .font(.system(size: Tokens.Fonts.body, weight: .bold, design: .monospaced))
+                                            .foregroundStyle(Tokens.Colors.yellow)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Controller fault")
+                                                .font(.system(size: Tokens.Fonts.body, weight: .medium))
+                                                .foregroundStyle(Tokens.Colors.text)
+                                            Text(fault.date.formatted(date: .abbreviated, time: .shortened))
+                                                .font(.system(size: Tokens.Fonts.caption))
+                                                .foregroundStyle(Tokens.Colors.textFaint)
+                                        }
+                                        Spacer(minLength: 0)
                                     }
-                                    Spacer(minLength: 0)
+                                    Text(fault.summary)
+                                        .font(.system(size: Tokens.Fonts.caption))
+                                        .foregroundStyle(Tokens.Colors.textDim)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                                 .padding(Tokens.Space.s14)
                                 .glassSurface(cornerRadius: Tokens.Radii.chip)

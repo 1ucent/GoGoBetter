@@ -759,6 +759,8 @@ final class ScooterStore {
         if let value = update.zeroStartEnabled { snapshot.zeroStartEnabled = value }
         if let value = update.regen { snapshot.regen = value }
         if let value = update.scooterUnit { snapshot.scooterUnit = value }
+        if let value = update.speedLimitsKph, value.count == 3 { snapshot.speedLimitsKph = value }
+        if let value = update.autoPowerOffIndex { snapshot.autoPowerOffEnabled = value != 0 }
         if update.batteryPercent != nil || update.gear != nil {
             updateLiveActivity()
         }
@@ -877,6 +879,34 @@ final class ScooterStore {
             self?.snapshot.regen = previous
         }
         if ok { defaults.set(level.rawValue, forKey: "gogo.regen") }
+    }
+
+    /// Per-gear speed limit (`[3, gear, km/h]`); reads the stored limits back.
+    func setSpeedLimit(gear: Gear, kmh: Int) async {
+        let previous = snapshot.speedLimitsKph
+        var limits = snapshot.speedLimitsKph.count == 3 ? snapshot.speedLimitsKph : [3, 9, 14]
+        let index = max(0, min(2, gear.rawValue - 1))
+        limits[index] = max(1, min(40, kmh))
+        snapshot.speedLimitsKph = limits
+
+        let ok = await perform(
+            { try await $0.send(.speedLimit(gear: gear, kmh: limits[index])) },
+            success: "Gear \(gear.label) limit: \(limits[index]) km/h"
+        ) { [weak self] in
+            if let previous { self?.snapshot.speedLimitsKph = previous }
+        }
+        if ok { await link?.requestGroup(3) }
+    }
+
+    /// Auto power-off (item 13, on/off — timeout is firmware-defined).
+    func setAutoPowerOff(_ on: Bool) async {
+        snapshot.autoPowerOffEnabled = on
+        await perform(
+            { try await $0.send(.autoPowerOff(on)) },
+            success: on ? "Auto power-off enabled" : "Auto power-off disabled"
+        ) { [weak self] in
+            self?.snapshot.autoPowerOffEnabled = !on
+        }
     }
 
     func rename(_ newName: String) {

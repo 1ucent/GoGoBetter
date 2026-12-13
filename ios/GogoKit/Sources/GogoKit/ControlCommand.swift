@@ -24,7 +24,7 @@ public enum ControlItem: UInt8, Sendable, CaseIterable {
     /// Items this build is allowed to write.
     public var isImplemented: Bool {
         switch self {
-        case .speedLimit, .factoryReset, .joystickDemo, .instruction:
+        case .factoryReset, .joystickDemo, .instruction:
             return false
         default:
             return true
@@ -35,15 +35,17 @@ public enum ControlItem: UInt8, Sendable, CaseIterable {
     /// before it can reach the scooter's controller.
     public var allowedValues: ClosedRange<UInt16>? {
         switch self {
-        case .headLamp, .lock, .zeroStart, .cruise, .moodLight, .unit:
+        case .headLamp, .lock, .zeroStart, .cruise, .moodLight, .unit, .autoPowerOffTime:
             return 0...1
         case .gear:
             return 1...3
         case .energyRecovery:
             return 0...2
-        case .autoLockOnPowerOff, .autoPowerOffTime:
+        case .speedLimit:
+            return 1...40
+        case .autoLockOnPowerOff:
             return 0...255
-        case .speedLimit, .instruction, .factoryReset, .joystickDemo:
+        case .instruction, .factoryReset, .joystickDemo:
             return nil
         }
     }
@@ -68,13 +70,16 @@ public enum ControlItem: UInt8, Sendable, CaseIterable {
     }
 }
 
-/// One `CMD 0x32` write: `[item, valueHigh, valueLow]`.
+/// One `CMD 0x32` write: `[item, valueHigh, valueLow]`, or a custom byte
+/// payload for items whose wire format carries an extra selector byte (the
+/// speed-limit item sends `[3, gear, km/h]`).
 public struct ControlCommand: Sendable, Equatable {
     public let item: ControlItem
     public let value: UInt16
+    private let customPayload: [UInt8]?
 
     public var payload: [UInt8] {
-        [item.rawValue, UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)]
+        customPayload ?? [item.rawValue, UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)]
     }
 
     /// Builds a command, refusing the items we intentionally do not implement
@@ -88,51 +93,65 @@ public struct ControlCommand: Sendable, Equatable {
                 "\(item.title) value \(value) is outside \(allowed.lowerBound)...\(allowed.upperBound)"
             )
         }
-        return ControlCommand(item: item, value: value)
+        return ControlCommand(item: item, value: value, customPayload: nil)
     }
 
-    private init(item: ControlItem, value: UInt16) {
+    /// A command with an explicit wire payload (bounded by the caller).
+    public static func raw(item: ControlItem, payload: [UInt8]) -> ControlCommand {
+        ControlCommand(item: item, value: 0, customPayload: payload)
+    }
+
+    private init(item: ControlItem, value: UInt16, customPayload: [UInt8]?) {
         self.item = item
         self.value = value
+        self.customPayload = customPayload
     }
 
     // MARK: Convenience
 
     public static func lock(_ locked: Bool) -> ControlCommand {
-        ControlCommand(item: .lock, value: locked ? 1 : 0)
+        ControlCommand(item: .lock, value: locked ? 1 : 0, customPayload: nil)
     }
 
     public static func headlight(_ on: Bool) -> ControlCommand {
-        ControlCommand(item: .headLamp, value: on ? 1 : 0)
+        ControlCommand(item: .headLamp, value: on ? 1 : 0, customPayload: nil)
     }
 
     public static func gear(_ gear: Gear) -> ControlCommand {
-        ControlCommand(item: .gear, value: UInt16(gear.rawValue))
+        ControlCommand(item: .gear, value: UInt16(gear.rawValue), customPayload: nil)
     }
 
     public static func unit(_ unit: UnitSystem) -> ControlCommand {
-        ControlCommand(item: .unit, value: UInt16(unit.controlValue))
+        ControlCommand(item: .unit, value: UInt16(unit.controlValue), customPayload: nil)
     }
 
     public static func zeroStart(_ enabled: Bool) -> ControlCommand {
         // The meter stores "zero start allowed" as 0.
-        ControlCommand(item: .zeroStart, value: enabled ? 0 : 1)
+        ControlCommand(item: .zeroStart, value: enabled ? 0 : 1, customPayload: nil)
     }
 
     public static func cruise(_ on: Bool) -> ControlCommand {
-        ControlCommand(item: .cruise, value: on ? 1 : 0)
+        ControlCommand(item: .cruise, value: on ? 1 : 0, customPayload: nil)
     }
 
     public static func moodLight(_ on: Bool) -> ControlCommand {
-        ControlCommand(item: .moodLight, value: on ? 1 : 0)
+        ControlCommand(item: .moodLight, value: on ? 1 : 0, customPayload: nil)
     }
 
     public static func regen(_ level: RegenLevel, protocolVersion: Int) -> ControlCommand {
-        ControlCommand(item: .energyRecovery, value: UInt16(level.controlValue(protocolVersion: protocolVersion)))
+        ControlCommand(item: .energyRecovery, value: UInt16(level.controlValue(protocolVersion: protocolVersion)), customPayload: nil)
     }
 
-    public static func autoPowerOff(_ index: Int) -> ControlCommand {
-        ControlCommand(item: .autoPowerOffTime, value: UInt16(max(0, min(255, index))))
+    /// `[3, gear, km/h]` — per-gear speed limit (the controller stores one
+    /// limit per gear; read back from telemetry group 3).
+    public static func speedLimit(gear: Gear, kmh: Int) -> ControlCommand {
+        let speed = UInt8(clamping: min(40, max(1, kmh)))
+        return .raw(item: .speedLimit, payload: [ControlItem.speedLimit.rawValue, UInt8(gear.rawValue), speed])
+    }
+
+    /// `[13, 0/1]` — auto power-off on/off (the exact timeout is firmware-defined).
+    public static func autoPowerOff(_ on: Bool) -> ControlCommand {
+        ControlCommand(item: .autoPowerOffTime, value: on ? 1 : 0, customPayload: nil)
     }
 }
 

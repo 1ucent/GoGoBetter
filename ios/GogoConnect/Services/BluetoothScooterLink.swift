@@ -239,7 +239,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
         return try await withCheckedThrowingContinuation { continuation in
             scanContinuation = continuation
             Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 6_000_000_000)
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
                 guard let self, let pending = self.scanContinuation else { return }
                 self.scanContinuation = nil
                 self.central?.stopScan()
@@ -295,7 +295,7 @@ final class BluetoothScooterLink: NSObject, ScooterLink {
             peripheral.writeValue(Data(frame[offset..<end]), for: characteristic, type: type)
             offset = end
             if offset < frame.count {
-                try? await Task.sleep(nanoseconds: 15_000_000)
+                try? await Task.sleep(nanoseconds: 8_000_000)
             }
         }
     }

@@ -133,7 +133,7 @@ public final class ScooterSession {
         decoder.setSession(version: 0, key: sessionKey)
 
         var versionAnswered = false
-        if let reply = try? await request(.version, expect: .versionReply, timeout: 1.5) {
+        if let reply = try? await request(.version, expect: .versionReply, timeout: 1.0) {
             protocolVersion = reply.count >= 2 ? (Int(reply[0]) << 8) | Int(reply[1]) : 0
             versionAnswered = true
             decoder.setSession(version: protocolVersion, key: sessionKey)
@@ -144,7 +144,7 @@ public final class ScooterSession {
         if !versionAnswered, mac != nil {
             protocolVersion = 1
             decoder.setSession(version: 1, key: sessionKey)
-            if let reply = try? await request(.version, expect: .versionReply, timeout: 1.5) {
+            if let reply = try? await request(.version, expect: .versionReply, timeout: 1.0) {
                 protocolVersion = reply.count >= 2 ? (Int(reply[0]) << 8) | Int(reply[1]) : 0
                 versionAnswered = true
                 decoder.setSession(version: protocolVersion, key: sessionKey)
@@ -160,7 +160,7 @@ public final class ScooterSession {
         var authenticated = false
         while round <= 3 {
             let payload = AuthChallenge.payload(version: protocolVersion, sort: round)
-            let reply = try await request(.auth, payload: payload, expect: .authReply, timeout: 2.0)
+            let reply = try await request(.auth, payload: payload, expect: .authReply, timeout: 1.5)
             let result = AuthChallenge.interpretReply(reply)
 
             guard result.ok else {
@@ -185,7 +185,7 @@ public final class ScooterSession {
         }
 
         await syncTime()
-        _ = try? await request(.firmware, expect: .firmwareReply, timeout: 2.0)
+        _ = try? await request(.firmware, expect: .firmwareReply, timeout: 1.5)
         isReady = true
     }
 

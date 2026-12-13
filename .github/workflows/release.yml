@@ -118,7 +118,7 @@ jobs:
           * API requests are rate limited with exponential backoff, identified as
             `GoGoConnect-Unofficial/1.0`, restricted to three hard-coded endpoints, and cached for offline use.
           * Verify the download with the `.sha256` file attached to this release.
-          * Speed limiting is intentionally disabled in the UI (the payload exists but is gated).
+          * Per-gear speed limits and auto power-off are written live (blocked while moving).
           * Assets in `assets/` are the vendor's, extracted for reference only — do not redistribute.
           NOTES
 

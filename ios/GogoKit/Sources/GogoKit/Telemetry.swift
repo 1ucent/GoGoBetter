@@ -20,6 +20,7 @@ public struct TelemetryUpdate: Sendable, Equatable {
     public var scooterUnit: UnitSystem?
     public var speedLimitsKph: [Int]?
     public var batteryTemperatureC: Int?
+    public var autoPowerOffIndex: Int?
 
     public init() {}
 }
@@ -182,6 +183,7 @@ public struct TelemetryDecoder: Sendable {
 
         case 2 where payload.count >= 11:
             update.headlightOn = payload[1] == 1
+            update.autoPowerOffIndex = Int(payload[2])
             update.scooterUnit = UnitSystem.fromControlValue(payload[3])
             update.gear = Gear(rawValue: Int(payload[4]))
             update.isLocked = payload[5] == 1

@@ -36,6 +36,8 @@ struct SettingsView: View {
                     cruiseRow
                     rowDivider
                     moodLightRow
+                    rowDivider
+                    autoPowerOffRow
                 }
 
                 section("Range") {
@@ -196,31 +198,54 @@ struct SettingsView: View {
 
     private var speedLimitRow: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s8) {
-            HStack(spacing: Tokens.Space.s12) {
-                rowLabel(icon: "speed", title: "Gear limit")
-                Spacer()
-                Text("Not implemented")
-                    .font(.system(size: Tokens.Fonts.micro, weight: .semibold))
-                    .foregroundStyle(Tokens.Colors.textDim)
-                    .padding(.horizontal, Tokens.Space.s8)
-                    .padding(.vertical, Tokens.Space.s4)
-                    .background(Capsule().fill(Tokens.Colors.surfaceStrong))
-                Toggle("", isOn: .constant(false))
-                    .labelsHidden()
-                    .disabled(true)
-                    .opacity(0.4)
-            }
-            .padding(.horizontal, Tokens.Space.s14)
-            .padding(.top, Tokens.Space.s14)
+            rowLabel(icon: "speed", title: "Gear speed limits")
+                .padding(.horizontal, Tokens.Space.s14)
+                .padding(.top, Tokens.Space.s14)
 
-            Text(SpeedLimitSetting(gear: store.snapshot.gear, limitKph: 25).notice)
-                .font(.system(size: Tokens.Fonts.caption))
+            ForEach(Gear.allCases, id: \.self) { gear in
+                let index = gear.rawValue - 1
+                let current = store.snapshot.speedLimitsKph.indices.contains(index)
+                    ? store.snapshot.speedLimitsKph[index] : 9
+                HStack(spacing: Tokens.Space.s12) {
+                    Text("Gear \(gear.label)")
+                        .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                        .foregroundStyle(Tokens.Colors.textDim)
+                        .frame(width: 56, alignment: .leading)
+                    Spacer()
+                    Text("\(current) km/h")
+                        .font(.system(size: Tokens.Fonts.caption, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Tokens.Colors.text)
+                    Stepper("", value: Binding(
+                        get: { current },
+                        set: { newValue in Task { await store.setSpeedLimit(gear: gear, kmh: newValue) } }
+                    ), in: 1...25)
+                    .labelsHidden()
+                }
+                .padding(.horizontal, Tokens.Space.s14)
+            }
+
+            Text("One limit per gear, written to the controller and read back shortly after. Speed limiting is blocked while the scooter is moving.")
+                .font(.system(size: Tokens.Fonts.micro))
                 .foregroundStyle(Tokens.Colors.textFaint)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Tokens.Space.s14)
                 .padding(.bottom, Tokens.Space.s14)
         }
-        .opacity(0.55)
-        .accessibilityHint("Speed limiting is not implemented in this build")
+    }
+
+    private var autoPowerOffRow: some View {
+        HStack(spacing: Tokens.Space.s12) {
+            rowLabel(icon: "timer", title: "Auto power-off")
+            Spacer()
+            Toggle("", isOn: Binding(
+                get: { store.snapshot.autoPowerOffEnabled },
+                set: { value in Task { await store.setAutoPowerOff(value) } }
+            ))
+            .labelsHidden()
+            .tint(store.accentColor)
+        }
+        .padding(Tokens.Space.s14)
     }
 
     private var zeroStartRow: some View {
