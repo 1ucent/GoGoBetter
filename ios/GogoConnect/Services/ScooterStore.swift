@@ -893,7 +893,7 @@ final class ScooterStore {
             { try await $0.send(.speedLimit(gear: gear, kmh: limits[index])) },
             success: "Gear \(gear.label) limit: \(limits[index]) km/h"
         ) { [weak self] in
-            if let previous { self?.snapshot.speedLimitsKph = previous }
+            self?.snapshot.speedLimitsKph = previous
         }
         if ok { await link?.requestGroup(3) }
     }

@@ -26,6 +26,7 @@ final class ControlBoundsTests: XCTestCase {
 
     func testUnimplementedItemsAreRefused() {
         XCTAssertThrowsError(try ControlCommand.build(item: .factoryReset, value: 1))
-        XCTAssertThrowsError(try ControlCommand.build(item: .speedLimit, value: 25))
+        XCTAssertThrowsError(try ControlCommand.build(item: .instruction, value: 1))
+        XCTAssertThrowsError(try ControlCommand.build(item: .joystickDemo, value: 1))
     }
 }

@@ -26,12 +26,12 @@ final class AuthAndControlTests: XCTestCase {
         XCTAssertNil(AuthChallenge.interpretReply([0]).sessionKey)
     }
 
-    func testSpeedLimitIsRefused() {
-        XCTAssertThrowsError(try ControlCommand.build(item: .speedLimit, value: 25)) { error in
-            guard case ScooterError.notImplemented = error else {
-                return XCTFail("expected notImplemented, got \(error)")
-            }
-        }
+    func testSpeedLimitBuildsPerGearPayload() {
+        XCTAssertEqual(ControlCommand.speedLimit(gear: .medium, kmh: 12).payload, [3, 2, 12])
+        XCTAssertEqual(ControlCommand.speedLimit(gear: .low, kmh: 3).payload, [3, 1, 3])
+        XCTAssertEqual(ControlCommand.speedLimit(gear: .high, kmh: 40).payload, [3, 3, 40])
+        XCTAssertEqual(ControlCommand.autoPowerOff(true).payload, [13, 0, 1])
+        XCTAssertEqual(ControlCommand.autoPowerOff(false).payload, [13, 0, 0])
     }
 
     func testControlPayloads() {
